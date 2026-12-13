@@ -399,7 +399,7 @@ function runCard() {
   if (r.cmp && r.lvIdx != null && r.lvIdx >= 0) {
     const adult = r.kind === 'adult';
     cmp = `<p class="rn-h">${adult ? '같은 성별·연령과 비교' : '일반 청소년과 비교 (참고)'}</p><div class="rn-bar"><div class="pin" style="left:${Math.max(4, Math.min(96, r.pos || 0))}%">${esc(r.pctTxt)}</div><div class="seg">${RN_COL.map(x => `<i style="background:${x}"></i>`).join('')}</div><div class="lab">${RN_LAB.map((x, i) => `<span${i === r.lvIdx ? ' class="on"' : ''}>${x}</span>`).join('')}</div></div>
-      <p class="rn-line"><b>${esc(r.lvTxt)}</b> 등급 · ${esc(r.group)}</p>${r.med != null ? `<p class="hint" style="margin:2px 0 0">같은 그룹 중앙값 ${num(r.med)} · 내 값 ${num(r.vo2)} (${sgn(r.diff)})${r.fitAge ? ' · 심폐 나이(참고) ' + esc(r.fitAge) : ''}</p>` : ''}
+      <p class="rn-line"><b>${esc(r.lvTxt)}</b> 등급 · ${esc(r.group)}</p>${r.fitAge ? `<p class="rn-line" style="margin-top:6px">심폐 나이 <b>${esc(r.fitAge)}</b>${r.fitAgeSub ? ` <span style="color:var(--muted)">(${esc(r.fitAgeSub)})</span>` : ''}</p>` : ''}
       ${adult ? '' : '<p class="hint">일반 청소년에는 운동을 하지 않는 아이도 포함돼 있어서 운동하는 친구는 높게 나오는 것이 자연스러워요. 달리기 기록으로 계산한 추정값이라 오차가 있고, 좋고 나쁨보다 다음에 다시 쟀을 때의 변화가 중요해요.</p>'}`;
   }
   const chg = r.change ? `<p class="rn-h">지난 검사 (${esc(r.change.prevDate.slice(5).replace('-', '/'))}) 대비</p><p class="rn-line"><span class="rn-chg ${esc(r.change.cls)}">${esc(r.change.dTxt)} · ${esc(r.change.txt)}</span></p>` : '';
