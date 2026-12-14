@@ -81,6 +81,9 @@ function runEstimate(test, dist, timeSec) {   // → { vo2, speed(km/h), distanc
   if (!(timeSec >= T.min && timeSec <= T.max)) return { err: `2.4km 기록은 ${runFmtTime(T.min)}~${runFmtTime(T.max)} 사이로 입력해 주세요 (입력값 ${runFmtTime(timeSec)})` };
   return { vo2: 3.5 + 483 / (timeSec / 60), speed: 2.4 / (timeSec / 3600), distance: 2400, timeSec };
 }
+// 백분위 문구: 중앙값 위는 "상위 N%", 아래는 "하위 N%" (예전 "상위 93%" 같은 헷갈리는 표기를 없앴어요)
+const runTopTxt = pc => pc.above ? '상위 5% 이내' : pc.below ? '하위 5% 미만' : pc.p >= 0.5 ? '상위 ' + Math.max(1, Math.round((1 - pc.p) * 100)) + '%' : '하위 ' + Math.max(1, Math.round(pc.p * 100)) + '%';
+const RUN_SCORE_REF_AGE = 35;   // 점수 기준 연령대 (FRIEND 30대)
 const runGroup = age => Math.floor(Math.max(20, Math.min(79, age)) / 10) * 10;
 // FRIEND 백분위: 공개된 7개 지점(P5~P95) 사이를 직선으로 이어 추정해요. P5 미만·P95 초과는 정확한 값을 알 수 없어 4% / 96%로 두고 below/above 로 표시해요.
 function runPercentile(vo2, sex, age) {
@@ -136,7 +139,7 @@ function runHfz(vo2, sex, age) {
   const a = Math.floor(age), row = RUN_HFZ[sex] && RUN_HFZ[sex][a]; if (!row || vo2 === null) return null;
   return { hfz: row[0], ni: row[1], age: a, zone: vo2 >= row[0] ? 'HFZ' : vo2 > row[1] ? 'NI' : 'NIHR', margin: vo2 - row[0] };
 }
-// 점수 환산(0~1, 이 앱의 자체 환산): 기준 위치 → 점수. 양호선 80%에 "또래 중앙값(성인) / 건강 기준(청소년)"이 오도록 잡았어요.
+// 점수 환산(0~1, 이 앱의 자체 환산): 기준 위치 → 점수. 양호선 80%에 "같은 성별 30대 중앙값(성인, 나이 보정 없음) / 건강 기준(청소년)"이 오도록 잡았어요.
 const runLerp = (v, pts) => { if (v <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (v <= pts[i][0]) return pts[i - 1][1] + (v - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]) * (pts[i][1] - pts[i - 1][1]); return pts[pts.length - 1][1]; };
 const runScoreAdult = p => runLerp(p, [[0, 0], [0.05, 0.25], [0.10, 0.35], [0.25, 0.50], [0.50, 0.80], [0.75, 0.90], [0.95, 1.0]]);
 const runScoreYouth = (vo2, h) => runLerp(vo2, [[h.ni - 8, 0], [h.ni, 0.50], [h.hfz, 0.80], [h.hfz + 8, 1.0]]);
@@ -180,7 +183,7 @@ function runScreen(q1, q2, q3) {
 // 한 번의 기능평가 기록 → 달리기 결과 (calc() 가 c 에 합쳐요). age: 소수 나이 또는 null
 function runCalc(r, age, g) {
   const o = { runVo2: null, runMets: null, runSpeed: null, runPaceTxt: '', runRec: '', runTestName: '', runPct: null, runPctTxt: '', runRateK: '', runRateT: '', runLvlTxt: '', runFageTxt: '', runFageSub: '', runFage: null,
-    runHfz: null, runHfzTxt: '', runFlag: null, runWhyNull: '', runScore: null, runScr: null, runScrTxt: '', runWarn: '', runGroupTxt: '', runAdult: false, runHr: null, runZones: [], runTimeSec: null, runDist: null, runYPct: null, runYPctTxt: '', runYRateT: '', runYMed: null, runYGroupTxt: '' };
+    runHfz: null, runHfzTxt: '', runFlag: null, runWhyNull: '', runScore: null, runScr: null, runScrTxt: '', runWarn: '', runGroupTxt: '', runAdult: false, runHr: null, runZones: [], runTimeSec: null, runDist: null, runYPct: null, runYPctTxt: '', runYRateT: '', runYMed: null, runYGroupTxt: '', runScoreRefTxt: '' };
   const test = r.runTest || '', T = RUN_TESTS[test];
   const scr = runScreen(g('runQ1'), g('runQ2'), g('runQ3')); o.runScr = scr; o.runScrTxt = scr ? scr.b : '';
   if (!T) { if (g('runDist') !== null || (r.runTime !== undefined && r.runTime !== null && String(r.runTime).trim() !== '')) o.runWarn = '검사 종류를 선택해 주세요'; return o; }
@@ -200,15 +203,18 @@ function runCalc(r, age, g) {
     if (pc) {
       o.runPct = pc.p; o.runGroupTxt = (sx === 'M' ? '남성 ' : '여성 ') + pc.group + '대' + (age < 20 ? ' (만 18~19세는 20대 기준)' : age >= 80 ? ' (만 80세 이상은 70대 기준)' : '');
       o.runRateK = rt.k; o.runRateT = rt.t;
-      const top = pc.above ? '상위 5% 이내' : pc.below ? '하위 5% 미만' : '상위 ' + Math.round((1 - pc.p) * 100) + '%';
+      const top = runTopTxt(pc);
       o.runPctTxt = top; o.runLvlTxt = rt.t + ' · ' + top;
-      o.runScore = runScoreAdult(pc.p); o.runFlag = pc.p < 0.25 ? 1 : 0;
+      // 점수(레이더·영역 점수)는 나이 보정 없이 같은 성별 30대 기준 위치로 매겨요. 또래 비교만 쓰면 기준 자료의 고령층 평균이 낮아서
+      // 같은 기록도 나이가 많을수록 점수가 높게 나왔어요(예: 5분 680 m → 55세 여성 92%). 관찰 표시는 같은 성별·연령 기준 그대로예요.
+      const ref = runPercentile(e.vo2, sx, RUN_SCORE_REF_AGE); o.runScore = ref ? runScoreAdult(ref.p) : null; o.runScoreRefTxt = ref ? (sx === 'M' ? '남성' : '여성') + ' 30대 기준 ' + runTopTxt(ref) : '';
+      o.runFlag = pc.p < 0.25 ? 1 : 0;
     }
   } else if (age >= 10) {
     const h = runHfz(e.vo2, sx, age);
     if (h) { o.runHfz = h; o.runHfzTxt = h.zone === 'HFZ' ? '건강 체력 기준 충족 (참고)' : h.zone === 'NI' ? '건강 체력 기준보다 낮음 (참고)' : '건강 체력 기준보다 많이 낮음 (참고)'; o.runLvlTxt = o.runHfzTxt; o.runScore = runScoreYouth(e.vo2, h); }
     const yp = runYouthPct(e.vo2, sx, age);
-    if (yp) { const rt = runRate(yp.p); o.runYPct = yp.p; o.runYRateT = rt.t; o.runYMed = yp.med; o.runYGroupTxt = (sx === 'M' ? '남자 ' : '여자 ') + '만 ' + yp.age + '세 일반 청소년'; o.runYPctTxt = yp.above ? '상위 5% 이내' : yp.below ? '하위 5% 미만' : '상위 ' + Math.round((1 - yp.p) * 100) + '%'; }
+    if (yp) { const rt = runRate(yp.p); o.runYPct = yp.p; o.runYRateT = rt.t; o.runYMed = yp.med; o.runYGroupTxt = (sx === 'M' ? '남자 ' : '여자 ') + '만 ' + yp.age + '세 일반 청소년'; o.runYPctTxt = runTopTxt(yp); }
     o.runWhyNull = '청소년은 참고 (판정 안 함)';
   } else o.runWhyNull = '만 10세 미만은 기준 없음';
   if (sx && age !== null && age !== undefined && age >= 10) Object.assign(o, runFageOf(e.vo2, sx, age));
@@ -378,7 +384,7 @@ function calc(r, P) {
   Object.assign(c, runCalc(r, c.age, g));
   Object.assign(c, shpCalc(r, g));
   Object.assign(c, hexCalc(r, g, c.age));
-  const runTxt = c.runVo2 === null ? '' : c.runRec + ' → VO₂max ' + (Math.round(c.runVo2 * 10) / 10) + (c.runLvlTxt ? ' · ' + c.runLvlTxt : ''), runNm = '달리기' + (c.runTestName ? ' (' + c.runTestName.replace(' (Cooper)', '') + ')' : '');
+  const runTxt = c.runVo2 === null ? '' : c.runRec + ' → VO₂max ' + (Math.round(c.runVo2 * 10) / 10) + (c.runLvlTxt ? ' · ' + c.runLvlTxt : '') + (c.runScoreRefTxt ? ' · 점수는 ' + c.runScoreRefTxt : ''), runNm = '달리기' + (c.runTestName ? ' (' + c.runTestName.replace(' (Cooper)', '') + ')' : '');
   // ── 레이더 영역(0~1)과 점수 근거 ──
   // 웰니스러버 8영역(+선택 2영역): FMS 0~3점 · 앵클 런지(cm)에서 추정, 한 발 서기·플랭크는 임시 범위로 환산. 선수 15영역: 상세 검사 기록을 환산.
   // 좌우가 있는 검사는 약한 쪽을 쓰고, 점프·악력·코어 시간은 임시 범위(자체 시작값)로 환산해요. 기준값에 닿으면 대략 80~85% 가 돼요.
