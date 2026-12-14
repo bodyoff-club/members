@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script src="preview/config.js"></script>
+<script>try { document.documentElement.dataset.bibi = localStorage.getItem((self.BOG_PREVIEW ? 'bogp_' : 'bog_') + 'bibi') || 'auto'; } catch (e) { document.documentElement.dataset.bibi = 'auto'; }</script>
 <style>
 :root {
   color-scheme: light;
@@ -1331,7 +1332,8 @@ body.is-login { background-color: #f8f7f3; }
 
 /* ───── 말풍선: 달력과의 여백은 그대로, 말풍선만 20px 아래로. 아래 기준으로 떠서 나타나고 사라져도 화면이 움직이지 않게 ───── */
 .summary { margin-top: 82px; }
-.summary .bibi-bubble { top: auto; bottom: calc(100% + 4px); }
+/* 말풍선 꼬리 끝과 비비 머리 꼭대기(그림 위에서 25/384) 사이를 약 12px로. 비비 크기(--mascot-size 와 같은 값)에 맞춰 계산 */
+.summary .bibi-bubble { top: auto; bottom: calc(100% + 17px - clamp(192px, 56vw, 216px) * 25 / 384); }
 .summary-progress[hidden] { display: none !important; }
 
 /* 포춘쿠키 다시 보기 아이콘 */
@@ -1361,6 +1363,36 @@ body.is-login { background-color: #f8f7f3; }
 
 /* 오늘 쿠키를 열었으면 홈의 다시 보기 아이콘을 숨겨요 (다음 날 새 쿠키) */
 .summary.fortune-opened .fortune-icon, .summary.fortune-opened .fortune-trigger { display: none; }
+
+/* 설정: 비비 애니메이션 */
+.settings-group { margin: 2px 0 10px; }
+.settings-group h3 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: #6b6350; }
+.settings-option { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 42px; padding: 0 12px; border: 0; border-radius: 11px; background: transparent; color: #241f14; font-size: 14px; text-align: left; }
+.settings-option + .settings-option { margin-top: 2px; }
+.settings-option[aria-checked="true"] { background: #f6f1e6; font-weight: 700; }
+.settings-option i { font-style: normal; font-weight: 800; color: #8a6a12; visibility: hidden; }
+.settings-option[aria-checked="true"] i { visibility: visible; }
+
+/* ───── 비비 애니메이션 설정 (자동 생성: 시안 값 그대로) ───── */
+@media (prefers-reduced-motion: reduce) {
+html[data-bibi="on"] .mascot.nod { animation: nod 520ms ease-out both !important; }
+html[data-bibi="on"] .summary:not(.done) .mascot { animation: mascot-idle 10s ease-in-out infinite !important; }
+html[data-bibi="on"] .summary:not(.done) .mascot-frame--expect { animation: mascot-expect 10s steps(1, end) infinite !important; }
+html[data-bibi="on"] .summary:not(.done) .mascot-frame--smile { animation: mascot-smile 10s steps(1, end) infinite !important; }
+html[data-bibi="on"] .done .mascot-frame--base { animation: bibi-completed-expression 8.8s steps(1, end) infinite !important; }
+html[data-bibi="on"] .summary.done .mascot { animation: bibi-completed-idle 7.2s ease-in-out infinite !important; }
+html[data-bibi="on"] .summary.done .mascot.nod { animation: bibi-completion-lift 480ms ease-out both, bibi-completed-idle 7.2s ease-in-out 540ms infinite !important; }
+html[data-bibi="on"] .summary:not(.done) .mascot::before, html[data-bibi="on"] .summary:not(.done) .mascot::after { animation: mascot-blink 10s ease-in-out infinite !important; }
+html[data-bibi="on"] .fortune-bibi { animation:fortune-sway 3.6s ease-in-out infinite !important; }
+html[data-bibi="on"] .fortune-bibi::before { animation:fortune-curious 4.6s steps(1,end) infinite !important; }
+html[data-bibi="on"] .opened .fortune-bibi::before { animation:fortune-jump 1.18s ease-in-out both, fortune-reaction 1.18s steps(1,end) both, fortune-glance 4.4s 1.18s steps(1,end) infinite !important; }
+html[data-bibi="on"] .opened .cookie svg { animation:cookie-snap .78s ease-in-out both !important; }
+html[data-bibi="on"] .opened .cookie g { animation:cookie-split .66s .39s cubic-bezier(.22,.72,.32,1) both !important; }
+html[data-bibi="on"] .opened .cookie-spark { animation:crumb-flight .75s var(--delay) ease-out both !important; }
+html[data-bibi="on"] .fortune-slot { transition:grid-template-rows .48s .44s cubic-bezier(.2,.8,.3,1) !important; }
+html[data-bibi="on"] #fortune .note-paper { animation:paper-out .77s .47s cubic-bezier(.2,.77,.22,1) both !important; }
+}
+html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .mascot, html[data-bibi="off"] .summary:not(.done) .mascot-frame--expect, html[data-bibi="off"] .summary:not(.done) .mascot-frame--smile, html[data-bibi="off"] .done .mascot-frame--base, html[data-bibi="off"] .summary.done .mascot, html[data-bibi="off"] .summary.done .mascot.nod, html[data-bibi="off"] .summary:not(.done) .mascot::before, html[data-bibi="off"] .summary:not(.done) .mascot::after, html[data-bibi="off"] .fortune-bibi, html[data-bibi="off"] .fortune-bibi::before, html[data-bibi="off"] .opened .fortune-bibi::before, html[data-bibi="off"] .opened .cookie svg, html[data-bibi="off"] .opened .cookie g, html[data-bibi="off"] .opened .cookie-spark, html[data-bibi="off"] .fortune-slot, html[data-bibi="off"] #fortune .note-paper { animation: none !important; transition: none !important; }
 </style>
 </head>
 <body>
@@ -1989,12 +2021,17 @@ function toggleHomePopover(n) {
   $(n).hidden = false; $(n + 'Button').setAttribute('aria-expanded', 'true');
 }
 let outAsk = false;
+/* 비비 애니메이션: 기기 설정 따르기(auto) · 항상 켜기(on) · 끄기(off). 이 기기에만 저장, 바로 적용 (CSS 는 html[data-bibi]) */
+const BIBI_KEY = PFX + 'bibi', BIBI_MODES = [['auto', '기기 설정 따르기'], ['on', '항상 켜기'], ['off', '끄기']];
+const bibiMode = () => { const m = ls.get(BIBI_KEY); return m === 'on' || m === 'off' ? m : 'auto'; };
+function setBibiMode(m) { if (m === 'auto') ls.del(BIBI_KEY); else ls.set(BIBI_KEY, m); document.documentElement.dataset.bibi = bibiMode(); renderSettings(); }
+document.documentElement.dataset.bibi = bibiMode();
 function renderSettings() {
   if (!S) return;
-  const no = S.member && S.member.no ? S.member.no : '';
-  let h = '<p class="settings-who">' + esc(S.name) + '님' + (no ? ' · 회원번호 ' + esc(no) : '') + '</p>';
+  const cur = bibiMode();
+  let h = '<div class="settings-group" role="radiogroup" aria-labelledby="bibiSettingTitle"><h3 id="bibiSettingTitle">비비 애니메이션</h3>' +
+    BIBI_MODES.map(([k, t]) => '<button type="button" class="settings-option" role="radio" aria-checked="' + (k === cur) + '" data-bibi-mode="' + k + '"><span>' + t + '</span><i aria-hidden="true">✓</i></button>').join('') + '</div>';
   h += pushRow();
-  if (!IS_STANDALONE) h += '<button class="home-settings-link" type="button" data-install="1">홈 화면에 앱처럼 추가하기</button>';
   h += outAsk ? '<p class="settings-warn">로그아웃하면 다시 들어올 때 회원번호와 비밀번호가 필요해요.</p><button class="home-settings-link settings-danger" type="button" data-out="yes">로그아웃</button><button class="home-settings-link" type="button" data-out="no">취소</button>'
     : '<button class="home-settings-link" type="button" data-out="ask">로그아웃</button>';
   $('homeSettingsBody').innerHTML = h;
@@ -2531,7 +2568,8 @@ function luckyOf(td) {
   return LUCKY[((isNaN(n) ? 0 : n) % LUCKY.length + LUCKY.length) % LUCKY.length] || ['', '', ''];
 }
 let fortuneAutoT = null;
-const fMark = () => TOKEN.slice(-12) + '|' + (S ? S.today : '');
+const who = () => String((S && S.member && S.member.no) || ls.get(NKEY) || TOKEN.slice(-12));
+const fMark = () => who() + '|' + (S ? S.today : '');
 const fortuneOpenedToday = () => !!S && (!!S.fortuneOpened || ls.get(FKEY + 'o') === fMark());
 function renderFortuneIcon() { $('summary').classList.toggle('fortune-opened', fortuneOpenedToday() && !$('fortune').open); }
 function showFortune() {
@@ -2663,7 +2701,7 @@ async function load(first) {
     if (r.session) { TOKEN = cleanTok(r.session); ls.set(SKEY, TOKEN); }   // 로그인 기간이 길게 이어져요
     if (pending > 0 && !first) return;                                       // 저장 중에는 서버 값이 옛것일 수 있어요
     r._fresh = true;
-    const mk = TOKEN.slice(-12) + '|' + r.today, pf = ls.get(FKEY + 'p'), po = ls.get(FKEY + 'op');
+    const mk = String((r.member && r.member.no) || ls.get(NKEY) || TOKEN.slice(-12)) + '|' + r.today, pf = ls.get(FKEY + 'p'), po = ls.get(FKEY + 'op');
     if (po === mk && !r.fortuneOpened) { r.fortuneOpened = r.fortuneSeen = true; capi({ op: 'mfortune', open: true }).then(() => ls.del(FKEY + 'op'), () => {}); }
     else if (pf === mk && !r.fortuneSeen) { r.fortuneSeen = true; capi({ op: 'mfortune' }).then(() => ls.del(FKEY + 'p'), () => {}); }
     applyView(r, first); cacheSave(); loading = false; renderAll(); pushSync(); scheduleMidnight();
@@ -2735,6 +2773,7 @@ document.addEventListener('click', e => {
   if (d.replies !== undefined) { goReply(''); return; }
   if (d.replyGo) { goReply(d.replyGo); return; }
   if (d.replyOpen) { const m = (S.memos || []).find(x => x.date === d.replyOpen); readReply(m); renderReplies(); const t = $('replyArea').querySelector('[data-thread="' + d.replyOpen + '"] .answer'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } return; }
+  if (d.bibiMode) { setBibiMode(d.bibiMode); const f = $('homeSettingsBody').querySelector('[data-bibi-mode="' + d.bibiMode + '"]'); if (f) f.focus({ preventScroll: true }); return; }
   if (d.out) { if (d.out === 'yes') doLogout(); else { outAsk = d.out === 'ask'; renderSettings(); } return; }
   if (d.push) { if (d.push === 'on') pushEnable(); else pushDisable(); return; }
   if (d.install) { closeHomePopovers(); openDetail('홈 화면에 앱처럼 추가하기', installHtml()); return; }
