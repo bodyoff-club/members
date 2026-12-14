@@ -1,7 +1,7 @@
 // 화면 파일을 폰에 저장해 두고 바로 열어요(열 때마다 뒤에서 최신으로 바꿔요). 데이터(회원 정보·과제)는 저장하지 않아요.
 // 화면 파일을 크게 바꿨다면 VERSION 숫자를 올려 주세요.
 importScripts('config.js');   // 서버 주소(self.BOG_API)
-const VERSION = 'v4';   // v4: 회원 앱 새 화면(블랙 앤 옐로우) 2026-12
+const VERSION = 'v5';   // v4: 회원 앱 새 화면(블랙 앤 옐로우) 2026-12
 const CACHE = 'bog-member-' + VERSION;
 const FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];   // 비비 그림(icons/bibi-*.png)은 처음 볼 때 저장돼요
 // ── 앱 푸시: 푸시 신호를 받으면 서버에서 오늘의 알림 문구를 받아와 알림을 띄워요 (문구는 Code.gs 맨 위 PUSH 설정)
