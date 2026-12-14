@@ -1,41 +1,39 @@
-// 화면 파일을 폰에 저장해 두고 바로 열어요(열 때마다 뒤에서 최신으로 바꿔요). 데이터(회원 정보·과제)는 저장하지 않아요.
-// 화면 파일을 크게 바꿨다면 VERSION 숫자를 올려 주세요.
-importScripts('config.js');   // 서버 주소(self.BOG_API)
-const VERSION = 'v5';   // v4: 회원 앱 새 화면(블랙 앤 옐로우) 2026-12
-const CACHE = 'bog-member-' + VERSION;
-const FILES = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];   // 비비 그림(icons/bibi-*.png)은 처음 볼 때 저장돼요
-// ── 앱 푸시: 푸시 신호를 받으면 서버에서 오늘의 알림 문구를 받아와 알림을 띄워요 (문구는 Code.gs 맨 위 PUSH 설정)
-const FALLBACK = { title: '바디오프짐', body: '오늘의 과제를 확인해 주세요.' };   // 서버에서 문구를 받지 못했을 때만 써요
-async function showToday() {
-  let m = null;
-  try {
-    const sub = await self.registration.pushManager.getSubscription();
-    if (sub && self.BOG_API) {
-      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
-      try { const res = await fetch(self.BOG_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'pmsg', ep: sub.endpoint }), redirect: 'follow', signal: ac.signal }); m = await res.json(); } finally { clearTimeout(t); }
-    }
-  } catch (err) { m = null; }
-  const title = (m && m.title) || FALLBACK.title, body = (m && m.body) || FALLBACK.body;
-  return self.registration.showNotification(title, { body, icon: 'icons/icon-192.png', tag: 'bog-today', renotify: true });
-}
-self.addEventListener('push', e => { e.waitUntil(showToday()); });
-self.addEventListener('notificationclick', e => {
-  e.notification.close();
+// 운영 종료용 서비스워커 (2026-12). 예전 회원 앱이 폰에 저장돼 있어도 더 이상 실행되지 않게 해요.
+// - 예전 화면 저장본(bog-member-*)을 지우고, 앱 푸시 구독을 끊어요.
+// - 이 주소(검수용 preview/ 제외)를 열면 저장본 대신 '운영 종료' 화면만 보여 줘요.
+// - 예전 화면이 잠깐 떠 있어도 운영 서버로 가는 저장 요청(과제 체크·컨디션 등)은 보내지 않고 막아요.
+// 검수용 preview/ 와 테스트 서버 요청은 그대로 통과해요. 예전 앱 소스는 git 기록에 있어요.
+const VERSION = 'closed-1';
+const PROD_API = 'https://script.google.com/macros/s/AKfycbz51HeuIP-3WaXXasgJ9td-cqvPgd6TpU_4BbalCcAtFgvjQLFpbiLo5BBJ1ShR2CLp/exec';
+const PREVIEW_PATH = new URL('preview/', self.registration.scope).pathname;
+const CLOSED_HTML = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>바디오프짐</title><meta name="robots" content="noindex,nofollow">'
+  + '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8f9fa;color:#191b1e;font:16px/1.6 system-ui,-apple-system,"Noto Sans KR",sans-serif}p{margin:0;padding:24px;text-align:center}</style></head>'
+  + '<body><p>이 페이지는 운영을 종료했어요.</p></body></html>';
+const closedPage = () => new Response(CLOSED_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+const blocked = () => new Response(JSON.stringify({ ok: false, error: 'APP_CLOSED' }), { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of list) { if (c.url.indexOf(self.registration.scope) === 0 && 'focus' in c) { try { await c.focus(); } catch (x) { /* 무시 */ } return; } }
-    return self.clients.openWindow(self.registration.scope);   // 알림을 누르면 회원 앱이 열려요
+    try { for (const k of await caches.keys()) if (k.startsWith('bog-member-')) await caches.delete(k); } catch (x) { /* 무시 */ }
+    try { const sub = await self.registration.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (x) { /* 무시: 서버는 다음 발송 때 끊긴 구독을 지워요 */ }
+    await self.clients.claim();   // 이미 열려 있는 예전 화면도 바로 이 서비스워커를 거쳐요(저장 요청 차단). 다음에 열면 종료 화면이 떠요
   })());
 });
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('bog-member-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// 푸시는 구독을 끊었으니 오지 않아요. 혹시 오면 아무것도 하지 않아요.
+self.addEventListener('push', () => {});
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin) return;           // 서버 요청·글꼴은 그대로 통과
-  e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(r, { ignoreSearch: true });
-    const net = fetch(r).then(res => { if (res && res.ok) c.put(hit && r.mode === 'navigate' ? './' : r, res.clone()); return res; }).catch(() => null);
-    if (hit) { e.waitUntil(net); return hit; }                               // 저장된 화면을 먼저 보여 줘요
-    return (await net) || (await c.match('./', { ignoreSearch: true })) || Response.error();
-  }));
+  if (u.origin === location.origin) {
+    if (u.pathname.indexOf(PREVIEW_PATH) === 0) return;                      // 검수용은 그대로
+    if (r.mode === 'navigate') { e.respondWith(closedPage()); return; }       // 예전 앱 화면 대신 종료 화면
+    return;                                                                   // 아이콘 등은 그대로
+  }
+  if (r.url.split('?')[0] === PROD_API) {                                     // 운영 서버 요청: 예전 앱에서 보내는 것이면 막아요
+    e.respondWith((async () => {
+      const c = e.clientId ? await self.clients.get(e.clientId) : null;
+      if (c && new URL(c.url).pathname.indexOf(PREVIEW_PATH) === 0) return fetch(r);
+      return blocked();
+    })());
+  }
 });
