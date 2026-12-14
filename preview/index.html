@@ -5,7 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>[검수] 바디오프짐</title>
-<meta name="theme-color" content="#F8F7F3">
+<meta name="theme-color" content="#FCFBF8">
+<meta name="color-scheme" content="light">
 <meta name="application-name" content="바디오프짐">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -66,7 +67,11 @@ h1 { font-size: 27px; line-height: 1.17; font-weight: 740; letter-spacing: -.045
   bottom: 2px;
   width: 125px;
   height: 125px;
+}
+:root {
   --expression-atlas: url("icons/bibi-expressions.webp");
+}
+.mascot {
   pointer-events: none;
 }
 .mascot.nod { animation: nod 520ms ease-out both; transform-origin: center 78%; }
@@ -1116,6 +1121,133 @@ dialog button, .review button { color: #242323; }
   .app-launch { display: none; }
 }
 
+.summary { margin-top: 62px; }
+.summary .bibi-bubble { top:-45px; right:5%; max-width:92%; font-size:13px; padding:8px 13px; }
+#replyBubble { pointer-events:auto; background:#fff5cf; border-color:#f2d372; }
+#replyBubble::after { background:#fff5cf; }
+.fortune-trigger { position:absolute; inset:0 18%; background:transparent; border:0; border-radius:40px; }
+#replyAlert { margin-bottom:10px; }
+#replyAlert button { margin-top:0; }
+#conditionTitle { margin-bottom:16px; }
+.reply-dot { display:inline-block; width:7px; height:7px; background:#d92d3d; border-radius:50%; vertical-align:top; margin-left:4px; }
+.reply-dot[hidden] { display:none; }
+.thread { background:white; border-radius:21px; padding:19px; margin-bottom:14px; border:1px solid #ebe6db; }
+.thread h2 { font-size:14px; margin-bottom:16px; font-weight:700; }
+.thread h3 { font-size:13px; color:#685e4e; margin-bottom:6px; }
+.thread p { font-size:15px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+.answer { background:#fff6d8; padding:15px; margin:17px -5px -5px; border-radius:15px; }
+.answer h3 { color:#655124; }
+.thread .waiting { font-size:13px; margin-top:12px; color:#726953; }
+#fortune { background:linear-gradient(#fff3be,#fffdf7 65%); color:#27231a; padding:26px 20px 20px; border:0; text-align:center; border-radius:30px; box-shadow:0 18px 60px #24160130; }
+#fortune::backdrop { background:#211c166b; backdrop-filter:blur(5px); }
+body:has(#fortune[open]) { overflow:hidden; }
+#fortune button { float:none; margin:0; }
+#fortune h2 { font-size:22px; letter-spacing:-.045em; }
+#fortune .close-fortune { position:absolute; top:10px; right:9px; font-size:23px; background:transparent; width:44px; padding:0; color:#6f6343; }
+#fortune .cookie { position:relative; display:block; margin:9px auto 0; width:205px; height:181px; background:transparent; padding:0; }
+
+#fortune .cookie { margin-top:25px; }
+.fortune-bibi {
+  position:absolute;
+  inset:0;
+  transform-origin:50% 85%;
+  animation:fortune-sway 3.6s ease-in-out infinite;
+}
+.fortune-bibi::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:var(--mascot-atlas) left center / 200% auto no-repeat;
+  transform-origin:50% 84%;
+  animation:fortune-curious 4.6s steps(1,end) infinite;
+}
+@keyframes fortune-sway {
+  0%,100% { transform:translateY(0) rotate(0); }
+  22% { transform:translate(-4px,-5px) rotate(-5deg); }
+  39% { transform:translate(-3px,-3px) rotate(-4deg); }
+  53% { transform:translateY(1px) rotate(0); }
+  76% { transform:translate(4px,-4px) rotate(5deg); }
+}
+@keyframes fortune-curious {
+  0%,87%,100% { background-image:var(--mascot-atlas); background-position:left center; }
+  32% { background-image:var(--expression-atlas); background-position:left center; }
+  64% { background-image:var(--expression-atlas); background-position:right center; }
+}
+.opened .fortune-bibi::before {
+  background:var(--bibi-home-completion-atlas) right center / 200% auto no-repeat;
+  animation:fortune-jump 1.18s ease-in-out both,
+            fortune-reaction 1.18s steps(1,end) both,
+            fortune-glance 4.4s 1.18s steps(1,end) infinite;
+}
+@keyframes fortune-jump {
+  0% { transform:none; }
+  18% { transform:translate(-3px,3px) rotate(-7deg); }
+  32% { transform:translateY(7px) rotate(4deg) scale(1.06,.88); }
+  49% { transform:translateY(-19px) rotate(-8deg) scale(.98,1.05); }
+  65% { transform:translateY(2px) rotate(3deg) scale(1.05,.94); }
+  80% { transform:translateY(-7px) rotate(-3deg); }
+  100% { transform:none; }
+}
+@keyframes fortune-reaction {
+  0% { background-image:var(--expression-atlas); background-position:left center; }
+  35%,100% { background-image:var(--bibi-home-completion-atlas); background-position:right center; }
+}
+@keyframes fortune-glance {
+  0%,68%,100% { background-position:right center; }
+  40% { background-position:left center; }
+}
+
+.cookie svg { position:absolute; bottom:0; left:41px; width:123px; overflow:visible; filter:drop-shadow(0 5px 5px #773a1229); }
+
+.cookie svg { transform-origin:50% 60%; }
+.cookie g { transform-box:fill-box; transform-origin:center; }
+.half-left { --side:-1; }
+.half-right { --side:1; }
+.opened .cookie svg { animation:cookie-snap .78s ease-in-out both; }
+.opened .cookie g {
+  transform:translate(calc(var(--side) * 37px),9px) rotate(calc(var(--side) * 29deg));
+  animation:cookie-split .66s .39s cubic-bezier(.22,.72,.32,1) both;
+}
+@keyframes cookie-snap {
+  0% { transform:none; }
+  14% { transform:translateY(-4px) rotate(-7deg); }
+  25% { transform:rotate(7deg); }
+  35% { transform:rotate(-5deg); }
+  48% { transform:translateY(3px) scale(.91,.88); }
+  61% { transform:translateY(-9px) scale(1.14); }
+  100% { transform:none; }
+}
+@keyframes cookie-split {
+  0% { transform:none; }
+  46% { transform:translate(calc(var(--side) * 44px),-9px) rotate(calc(var(--side) * 39deg)); }
+  73% { transform:translate(calc(var(--side) * 34px),12px) rotate(calc(var(--side) * 25deg)); }
+  100% { transform:translate(calc(var(--side) * 37px),9px) rotate(calc(var(--side) * 29deg)); }
+}
+.cookie-spark { position:absolute; top:80%; left:50%; width:7px; height:7px; background:#ce7917; border-radius:50%; opacity:0; pointer-events:none; }
+.cookie-spark:nth-of-type(odd) { width:15px; height:15px; background:#ffbf16; clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%); }
+.opened .cookie-spark { animation:crumb-flight .75s var(--delay) ease-out both; }
+@keyframes crumb-flight {
+  0% { opacity:0; transform:scale(.2); }
+  12% { opacity:1; }
+  55% { opacity:1; transform:translate(var(--dx),var(--dy)) rotate(110deg); }
+  100% { opacity:0; transform:translate(var(--dx),calc(var(--dy) + 28px)) rotate(185deg) scale(.3); }
+}
+.fortune-slot { display:grid; grid-template-rows:0fr; transition:grid-template-rows .48s .44s cubic-bezier(.2,.8,.3,1); }
+.fortune-slot > div { min-height:0; }
+.opened .fortune-slot { grid-template-rows:1fr; }
+#fortune .note-paper { transform-origin:50% 0; animation:paper-out .77s .47s cubic-bezier(.2,.77,.22,1) both; }
+@keyframes paper-out {
+  0% { opacity:0; transform:translateY(-56px) scale(.13,.05) rotate(-10deg); }
+  23% { opacity:1; transform:translateY(-32px) scale(.42,.17) rotate(4deg); }
+  68% { opacity:1; transform:translateY(4px) scale(1.02,1.04) rotate(-1deg); }
+  100% { opacity:1; transform:none; }
+}
+#fortune .cookie:disabled { cursor:default; }
+#fortune .fortune-action { background:#242322; color:#ffe68b; width:100%; font-size:16px; font-weight:700; border-radius:15px; min-height:51px; margin-top:17px; }
+#fortune .note-paper { background:white; border:1px dashed #e2ca88; border-radius:14px; margin-top:12px; padding:17px 12px; }
+#fortune .note-paper p { font-size:14px; line-height:1.55; color:#665f52; word-break:keep-all; }
+#fortune strong { font-size:17px; line-height:1.5; letter-spacing:-.04em; word-break:keep-all; }
+
 /* ───── 운영 연결용 추가 스타일 ───── */
 [hidden] { display: none !important; }
 .preview { min-height: 100dvh; }
@@ -1130,7 +1262,6 @@ body.is-login #toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
 .boot-screen { min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 14px; padding: 24px; text-align: center; color: #4c4a44; font-size: 14px; background: #fcfbf8; }
 .boot-screen button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #242320; color: #fffdfa; font-weight: 700; }
 .launch-logo { object-fit: cover; }
-.home-extras { display: grid; gap: 10px; margin-top: 14px; }
 .coach-card h2, .lucky h2, .report-card h2 { font-size: 15px; margin-bottom: 8px; }
 .coach-msg + .coach-msg { margin-top: 10px; padding-top: 10px; border-top: 1px solid #efece4; }
 .coach-msg-q { font-size: 12px; color: var(--muted); line-height: 1.45; }
@@ -1189,6 +1320,78 @@ body.is-login { background: radial-gradient(ellipse 400px 340px at 50% 0, #f9eac
 .login-message:empty { display: none; }
 .login-message { margin: 11px 0 0; font-size: 14px; line-height: 1.5; color: #8a2f25; }
 @media (max-width: 360px) { .login-screen { padding-inline: 16px; } .login-form { padding: 17px; } }
+
+/* ───── 아이폰 상단: 아이보리 배경이 상태바까지 (검은 띠·어두운 그라데이션 없음) ───── */
+:root { color-scheme: light; background: #fcfbf8; }
+html, body { background: #fcfbf8; }
+body.is-login { background-color: #f8f7f3; }
+.app { color-scheme: dark; }
+.content { padding-top: env(safe-area-inset-top, 0px); }
+.preview-badge { top: env(safe-area-inset-top, 0px); }
+
+/* ───── 홈 비비: 몸은 계속 살랑살랑, 눈 깜빡임 · 눈동자 이동 · 표정 바뀜 ───── */
+:root { --look-atlas: url("icons/bibi-look.webp"); }
+.mascot-frame--look { background-image: var(--look-atlas); background-size: 100% auto; background-position: center; opacity: 0; }
+.summary:not(.done) .mascot { transform-origin: 50% 91%; animation: bibi-sway 4.2s ease-in-out infinite; }
+.summary:not(.done) .mascot-frame--look { animation: bibi-look 12s steps(1, end) infinite; }
+.summary:not(.done) .mascot-frame--expect { animation: bibi-expect 12s steps(1, end) infinite; }
+.summary:not(.done) .mascot-frame--smile { animation: bibi-smile 12s steps(1, end) infinite; }
+.summary:not(.done) .mascot::before, .summary:not(.done) .mascot::after { animation: bibi-blink 12s linear infinite; }
+@keyframes bibi-sway {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-2px) rotate(-2.2deg); }
+  50% { transform: translateY(0) rotate(0); }
+  75% { transform: translateY(-2px) rotate(2.2deg); }
+}
+/* 0~2s 오른쪽 보기 → 2~3.7s 앞 보기(눈동자 이동) → 4.6~6s 기대 표정 → 6~7.6s 웃는 표정 → 오른쪽 보기 (10~11s 다시 앞 보기) */
+@keyframes bibi-look { 0%, 31%, 84%, 93%, 100% { opacity: 0; } 17%, 85% { opacity: 1; } }
+@keyframes bibi-expect { 0%, 50%, 100% { opacity: 0; } 38% { opacity: 1; } }
+@keyframes bibi-smile { 0%, 63.5%, 100% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes bibi-blink {
+  0%, 8%, 10.4%, 24%, 26.4%, 70%, 72.4%, 73.4%, 75.8%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); }
+  9.2%, 25.2%, 71.2%, 74.6% { opacity: 1; clip-path: inset(0 0 58% 0 round 0 0 40% 40%); }
+}
+.done .mascot-frame--look { display: none; }
+/* 과제 완료: 오른쪽 보는 눈 ↔ 웃는 눈이 번갈아, 몸은 진행률 카드를 잡은 채 살짝 */
+.done .mascot-frame--base { animation: bibi-done-face 6.4s steps(1, end) infinite; }
+.summary.done .mascot { transform-origin: 50% 80%; animation: bibi-done-sway 3.8s ease-in-out infinite; }
+.summary.done .mascot.nod { animation: bibi-completion-lift 480ms ease-out both, bibi-done-sway 3.8s ease-in-out 540ms infinite; }
+@keyframes bibi-done-face { 0%, 100% { background-position: left center; } 50% { background-position: right center; } }
+@keyframes bibi-done-sway {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-2px) rotate(-1.3deg); }
+  70% { transform: translateY(-1px) rotate(1.3deg); }
+}
+
+/* ───── 말풍선: 비비 머리와 간격을 넓히고, 나타나고 사라져도 화면이 움직이지 않게 ───── */
+.summary { margin-top: 82px; }
+.summary .bibi-bubble { top: auto; bottom: calc(100% + 24px); }
+.summary-progress[hidden] { display: none !important; }
+
+/* 포춘쿠키 다시 보기 아이콘 */
+.fortune-icon { position: absolute; z-index: 3; left: 4%; top: 6px; width: 46px; height: 46px; padding: 0; border: 1px solid #efdfae; border-radius: 50%; background: #fff8de; box-shadow: 0 3px 10px #6b4a0a14; display: grid; place-items: center; }
+.fortune-icon svg { width: 30px; height: 20px; overflow: visible; }
+.fortune-icon:focus-visible { outline: 2px solid #886016; outline-offset: 2px; }
+#fortune .fortune-src { font-size: 12px; color: #8a7d5f; margin: 4px 0 8px; }
+
+/* ───── 컨디션: 코치님 답장 ───── */
+#replyArea .empty-card { background: #fff; border-radius: 21px; border: 1px solid #ebe6db; }
+.thread { position: relative; }
+.thread[data-unread] h2::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; vertical-align: top; border-radius: 50%; background: #d92d3d; }
+.thread .reply-open { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin: 15px -5px -5px; width: calc(100% + 10px); padding: 0 15px; border: 1px solid #f2d372; border-radius: 15px; background: #fff6d8; color: #4a3b14; font-size: 14px; font-weight: 700; text-align: left; }
+.thread .reply-open .reply-dot { margin-left: 0; }
+.thread .answer time { display: block; margin-top: 8px; font-size: 12px; color: #8a7d5f; }
+.thread.flash { animation: thread-flash 1.4s ease-out 1; }
+@keyframes thread-flash { 0% { box-shadow: 0 0 0 3px #f4cc32; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* ───── 알림 종 목록 ───── */
+.alert-list { display: grid; gap: 6px; }
+.alert-item { display: grid; grid-template-columns: 10px 1fr auto; align-items: start; gap: 2px 9px; width: 100%; padding: 11px 12px; border: 1px solid #efe6d0; border-radius: 13px; background: #fffaf0; color: #241f14; text-align: left; }
+.alert-item::before { content: ""; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #d92d3d; grid-row: 1 / span 3; }
+.alert-item b { font-size: 14px; }
+.alert-item small { grid-column: 2; font-size: 12px; color: #7a6d50; }
+.alert-item span { grid-column: 2; font-size: 13px; color: #4b4436; word-break: keep-all; }
+.alert-item i { grid-column: 3; grid-row: 1 / span 3; align-self: center; font-style: normal; font-size: 16px; color: #7a6d50; }
 </style>
 </head>
 <body>
@@ -1240,11 +1443,9 @@ body.is-login { background: radial-gradient(ellipse 400px 340px at 50% 0, #f9eac
         </div>
         <section class="home-popover" id="homeNotifications" aria-labelledby="homeNotificationsTitle" hidden>
           <h2 id="homeNotificationsTitle">알림</h2>
+          <div class="alert-list" id="homeAlertList"></div>
           <p class="home-alert-empty" id="homeAlertEmpty">새 알림이 없어요.</p>
-          <div class="home-alert-message" id="homeAlertMessage" hidden>
-            <p>오늘 컨디션을 아직 보내지 않았어요.</p>
-            <button type="button" data-page="condition">오늘 컨디션 보내기</button>
-          </div>
+          
         </section>
         <section class="home-popover" id="homeSettings" aria-labelledby="homeSettingsTitle" hidden>
           <h2 id="homeSettingsTitle">설정</h2>
@@ -1268,14 +1469,18 @@ body.is-login { background: radial-gradient(ellipse 400px 340px at 50% 0, #f9eac
       </div>
       <section id="summary" class="summary" aria-label="운동 세트 진행 상황">
         <p class="bibi-bubble" id="bibiBubble" hidden></p>
+        <button type="button" class="bibi-bubble" id="replyBubble" data-replies hidden>코치님 답장이 왔어요! ›</button>
+        <button class="fortune-icon" type="button" id="fortuneIcon" aria-label="오늘의 행운쪽지 보기" aria-haspopup="dialog"><svg viewBox="0 0 130 78" aria-hidden="true"><path fill="#f0b555" d="M66 5Q28 3 7 40Q0 53 14 65Q30 78 46 61L65 40L61 31L68 21L62 14Z"/><path fill="#e39a3c" d="M65 5Q104 5 124 44Q130 59 112 68Q97 76 84 61L64 40L60 31L67 21L61 14Z"/><path d="M14 51Q31 33 57 37M74 37Q102 33 118 52" fill="none" stroke="#ffdf93" stroke-width="5"/></svg></button>
         <div class="hero-stage">
           <div class="mascot" id="mascot" aria-hidden="true">
             <span class="mascot-frame mascot-frame--base"></span>
+            <span class="mascot-frame mascot-frame--look"></span>
             <span class="mascot-frame mascot-frame--expect"></span>
             <span class="mascot-frame mascot-frame--smile"></span>
           </div>
+          <button class="fortune-trigger" type="button" id="openFortune" aria-label="오늘의 행운쪽지 다시 보기" aria-haspopup="dialog"></button>
         </div>
-        <div class="summary-progress">
+        <div class="summary-progress" id="summaryProgress">
           <div class="summary-values" aria-hidden="true">
             <span class="legend" id="progressText"></span>
             <span class="hero-percent" id="progressPercent"></span>
@@ -1292,11 +1497,16 @@ body.is-login { background: radial-gradient(ellipse 400px 340px at 50% 0, #f9eac
         <div class="tasks" id="tasks"></div>
         <p class="task-note" id="taskNote" hidden></p><p class="save-state" id="saveState" role="status" hidden></p>
         <button class="condition" data-page="condition">오늘 컨디션 보내기 <span aria-hidden="true" class="chevron"></span></button>
-        <div class="home-extras" id="homeExtras"></div>
       </section>
       </div>
       <section class="condition-panel" id="conditionPanel" aria-labelledby="conditionTitle" hidden>
-        <h1 id="conditionTitle" tabindex="-1">오늘 컨디션</h1>
+        <h1 id="conditionTitle" tabindex="-1">컨디션</h1>
+        <div class="history-switch" role="group" aria-label="컨디션 메뉴">
+          <button type="button" id="checkTab" aria-selected="true" aria-controls="checkArea">오늘 컨디션</button>
+          <button type="button" id="replyTab" aria-selected="false" aria-controls="replyArea">코치님 답장<span class="reply-dot" id="replyDot" hidden></span></button>
+        </div>
+        <div id="replyArea" hidden></div>
+        <div id="checkArea">
         <p class="condition-intro">오늘 몸 상태를 알려주세요. 코치님이 운동을 조절하는 데 참고해요.</p>
         <form class="condition-form" id="conditionForm">
           <div class="condition-scores">
@@ -1418,6 +1628,7 @@ body.is-login { background: radial-gradient(ellipse 400px 340px at 50% 0, #f9eac
           <h2 id="conditionResultTitle" tabindex="-1">컨디션 입력 완료!</h2>
           <p>오늘 컨디션을 코치님께 보냈어요. 바뀐 게 있으면 다시 보내도 돼요.</p>
           <button class="condition-action" id="conditionEdit" type="button">입력 다시 보기</button>
+        </div>
         </div>
       </section>
       <section class="history-panel" id="historyPanel" aria-labelledby="historyTitle" hidden>
@@ -1565,6 +1776,45 @@ body.is-login { background: radial-gradient(ellipse 400px 340px at 50% 0, #f9eac
     </nav>
   </div>
 </div>
+<dialog id="fortune" aria-labelledby="fortuneTitle">
+  <button type="button" class="close-fortune" aria-label="닫기" id="closeFortune">×</button>
+  <h2 id="fortuneTitle">오늘의 행운쪽지</h2>
+  <button type="button" class="cookie" aria-label="포춘쿠키 열기" id="cookie">
+    <span class="fortune-bibi" aria-hidden="true"></span>
+    <svg viewBox="0 0 130 78" aria-hidden="true">
+      <defs>
+        <linearGradient id="baked" x2="15%" y2="100%">
+          <stop stop-color="#fff1ad"/><stop offset=".38" stop-color="#f5bd62"/><stop offset=".84" stop-color="#d98731"/><stop offset="1" stop-color="#ae571d"/>
+        </linearGradient>
+        <linearGradient id="fold" x2="70%" y2="100%"><stop stop-color="#87411a"/><stop offset="1" stop-color="#ffcb73"/></linearGradient>
+      </defs>
+      <g class="half-left">
+        <path fill="url(#baked)" d="M66 5Q28 3 7 40Q0 53 14 65Q30 78 46 61L65 40L61 31L68 21L62 14Z"/>
+        <path fill="url(#fold)" d="M64 38Q24 37 13 57Q30 49 38 67Q43 65 64 38"/>
+        <path d="M14 51Q31 33 57 37" fill="none" stroke="#ffdf93" stroke-width="3"/>
+      </g>
+      <g class="half-right">
+        <path fill="url(#baked)" d="M65 5Q104 5 124 44Q130 59 112 68Q97 76 84 61L64 40L60 31L67 21L61 14Z"/>
+        <path fill="url(#fold)" d="M65 39Q102 34 119 56Q100 49 93 68Q88 66 65 39"/>
+        <path d="M74 37Q102 33 118 52" fill="none" stroke="#ffdf93" stroke-width="3"/>
+      </g>
+    </svg>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:-108px;--dy:-55px;--delay:410ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:94px;--dy:-69px;--delay:437ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:-79px;--dy:-88px;--delay:464ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:72px;--dy:-106px;--delay:491ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:107px;--dy:-32px;--delay:410ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:-95px;--dy:-29px;--delay:437ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:62px;--dy:-65px;--delay:464ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:-54px;--dy:-72px;--delay:491ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:-24px;--dy:-46px;--delay:410ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:31px;--dy:-55px;--delay:437ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:-97px;--dy:7px;--delay:464ms"></span>
+    <span aria-hidden="true" class="cookie-spark" style="--dx:104px;--dy:6px;--delay:491ms"></span>
+  </button>
+  <div class="fortune-slot"><div><div id="notePaper" class="note-paper" aria-live="polite" hidden><strong id="fortuneText"></strong><p class="fortune-src" id="fortuneSrc"></p><p id="fortuneLine"></p></div></div></div>
+  <button type="button" id="fortuneAction" class="fortune-action">포춘쿠키 열기</button>
+</dialog>
 <dialog id="detail" aria-labelledby="detailTitle">
   <h2 id="detailTitle"></h2>
   <div id="detailBody"></div>
@@ -1664,7 +1914,7 @@ function renderCalendar() {
 function renderSummary(count, completed, animate) {
   const done = count > 0 && completed === count;
   $('summary').classList.toggle('done', done);
-  $('summary').hidden = count === 0;
+  $('summaryProgress').hidden = count === 0;
   $('tasksTitle').textContent = selected === S.today ? '오늘 운동과제' : korDate(selected) + ' 운동과제';
   const p = $('progress');
   p.setAttribute('aria-valuemin', '0'); p.setAttribute('aria-valuemax', String(count)); p.setAttribute('aria-valuenow', String(completed));
@@ -1710,13 +1960,13 @@ const bibiPhrases = ['한 세트씩 같이 해봐요!', '오늘도 내 페이스
 let bibiHideTimer, bibiNextTimer, lastBibiPhrase = '';
 function hideBibiMessage() { clearTimeout(bibiHideTimer); $('bibiBubble').hidden = true; }
 function speakAsBibi(m) {
-  if (document.hidden || $('homePanel').hidden || $('summary').hidden || $('app').hidden) return;
+  if (document.hidden || $('homePanel').hidden || $('app').hidden || $('fortune').open || unreadReplies().length) return;
   hideBibiMessage(); $('bibiBubble').textContent = m; $('bibiBubble').hidden = false;
   bibiHideTimer = setTimeout(hideBibiMessage, 4000);
 }
 function scheduleBibiMessage() {
   clearTimeout(bibiNextTimer);
-  if (document.hidden || $('homePanel').hidden || $('summary').hidden || $('summary').classList.contains('done')) return;
+  if (document.hidden || $('homePanel').hidden || $('summary').classList.contains('done')) return;
   bibiNextTimer = setTimeout(() => {
     const a = $('summary').getBoundingClientRect();
     if (a.top < innerHeight && a.bottom > 0 && !$('detail').open && $('bibiBubble').hidden) {
@@ -1735,19 +1985,34 @@ function showPage(p, moveFocus = false) {
   $('homePanel').hidden = !isHome; $('homeTools').hidden = !isHome;
   closeHomePopovers();
   $('conditionPanel').hidden = p !== 'condition'; $('historyPanel').hidden = p !== 'history'; $('assessmentPanel').hidden = p !== 'assessment';
-  if (returningHome) speakAsBibi('비비랑 오늘도 같이 움직여요!');
+  if (p === 'condition') selectConditionTab(false);
+  if (returningHome) { speakAsBibi('비비랑 오늘도 같이 움직여요!'); maybeAutoFortune(); }
+  renderAlert();
   if (!isHome) hideBibiMessage();
   scheduleBibiMessage();
   if (moveFocus) { window.scrollTo({ top: 0, behavior: 'auto' }); if (!isHome) $(p + 'Title').focus({ preventScroll: true }); }
 }
 
-/* ───────── 알림(오늘 컨디션 미제출) · 설정 ───────── */
+/* ───────── 알림(오늘 컨디션 미제출 · 새 코치님 답장) · 설정 ───────── */
 const condDone = () => !!(S && S.daily && S.daily.sleep != null);
+// 읽음은 답장 하나씩 서버에 저장해요. 보내는 중이거나 실패한 것은 이 폰에 잠시 두었다가 다시 보내요
+const RQKEY = PFX + 'rq';
+let readQ = (() => { try { const o = JSON.parse(ls.get(RQKEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } })();   // { 'tok끝|날짜': key }
+const rqId = d => TOKEN.slice(-12) + '|' + d;
+const isRead = m => readQ[rqId(m.date)] === m.key;
+const unreadReplies = () => ((S && S.memos) || []).filter(m => m.reply && m.unread && !isRead(m));
 function renderAlert() {
-  const need = !!S && !condDone();
-  $('homeAlertBadge').hidden = !need;
-  $('homeNotificationsButton').setAttribute('aria-label', need ? '알림, 오늘 컨디션 미제출' : '알림');
-  $('homeAlertMessage').hidden = !need; $('homeAlertEmpty').hidden = need;
+  const need = !!S && !condDone(), un = S ? unreadReplies() : [];
+  $('homeAlertBadge').hidden = !(need || un.length);
+  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개'].filter(Boolean).join(', '));
+  $('homeAlertEmpty').hidden = need || un.length > 0;
+  $('homeAlertList').innerHTML = un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
+    (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '');
+  const showReply = un.length > 0 && !$('homePanel').hidden && !$('fortune').open;
+  $('replyBubble').hidden = !showReply;
+  if (showReply) hideBibiMessage();
+  $('replyDot').hidden = !un.length;
+  $('replyTab').setAttribute('aria-label', un.length ? '코치님 답장, 새 답장 ' + un.length + '개' : '코치님 답장');
 }
 function closeHomePopovers() { for (const n of ['homeNotifications', 'homeSettings']) { $(n).hidden = true; $(n + 'Button').setAttribute('aria-expanded', 'false'); } outAsk = false; }
 function toggleHomePopover(n) {
@@ -2154,17 +2419,75 @@ function drawRv() {
 }
 window.addEventListener('popstate', () => { if (rv) closeRv(true); });
 
-/* ───────── 코치님 답변·메모 · 오늘의 행운 쪽지 ───────── */
-function renderExtras() {
-  const rs = ((S && S.replies) || []).slice(0, 5), ns = ((S && S.notes) || []).slice(0, 5);
-  const one = (q, a) => '<div class="coach-msg"><p class="coach-msg-q">' + q + '</p><p class="coach-msg-a">' + esc(a) + '</p></div>';
-  let h = '';
-  if (rs.length) h += '<section class="history-card coach-card"><h2>코치님 답변</h2>' + rs.map(r => one(shortDate(r.date) + (r.text ? ' · 내 메모: ' + esc(r.text) : ''), r.reply)).join('') + '</section>';
-  if (ns.length) h += '<section class="history-card coach-card"><h2>코치님 메모</h2>' + ns.map(n => one(shortDate(n.date) + (n.cat ? ' · ' + esc(n.cat) : ''), n.text)).join('') + '</section>';
-  h += luckyCard(S ? S.today : kstToday());
-  $('homeExtras').innerHTML = h;
+/* ───────── 코치님 답장 (컨디션 → 코치님 답장 탭) ───────── */
+let replyTabOn = false;
+const openedReplies = new Set();   // 이번에 펼쳐 본 답장 (화면을 다시 그려도 펼친 채로)
+function selectConditionTab(replies, goDate) {
+  replyTabOn = !!replies;
+  $('checkTab').setAttribute('aria-selected', String(!replyTabOn)); $('replyTab').setAttribute('aria-selected', String(replyTabOn));
+  $('checkArea').hidden = replyTabOn; $('replyArea').hidden = !replyTabOn;
+  if (!replyTabOn) return;
+  if (goDate) { const m = ((S && S.memos) || []).find(x => x.date === goDate && x.reply); if (m) readReply(m); }
+  renderReplies();
+  if (goDate) { const el = $('replyArea').querySelector('[data-thread="' + goDate + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
 }
-/* 오늘의 행운 쪽지: 날짜(한국 시간)마다 하나씩 바뀌어요. 출처가 확실한 문장만 넣었어요. 문구를 더하거나 빼도 돼요 */
+function renderReplies() {
+  if (!S || $('replyArea').hidden) return;
+  const ms = S.memos || [];
+  if (!ms.length) { $('replyArea').innerHTML = '<p class="history-card empty-card">아직 코치님께 보낸 메모가 없어요. 오늘 컨디션을 보낼 때 메모를 남기면 코치님이 답장해 드려요.</p>'; return; }
+  $('replyArea').innerHTML = ms.map(m => {
+    const d = asDate(m.date), title = (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 ' + '일월화수목금토'[d.getUTCDay()] + '요일';
+    const fresh = m.reply && m.unread && !isRead(m) && !openedReplies.has(m.date + m.key);
+    let a;
+    if (!m.reply) a = '<p class="waiting">답장 대기 중</p>';
+    else if (fresh) a = '<button type="button" class="reply-open" data-reply-open="' + esc(m.date) + '"><span>새 답장이 왔어요 · 눌러서 보기</span><span class="reply-dot"></span></button>';
+    else a = '<div class="answer"><h3>코치님 답장</h3><p>' + esc(m.reply) + '</p>' + (m.at ? '<time>' + korDate(new Date(Date.parse(m.at) + 9 * 36e5).toISOString().slice(0, 10)) + ' 답장</time>' : '') + '</div>';
+    return '<article class="thread" data-thread="' + esc(m.date) + '"' + (fresh ? ' data-unread' : '') + '><h2>' + title + '</h2><h3>내가 남긴 메모</h3><p>' + esc(m.text) + '</p>' + a + '</article>';
+  }).join('');
+}
+// 답장 내용을 실제로 펼쳐 봤을 때만 그 답장 하나를 읽음으로 저장해요
+function readReply(m) {
+  if (!m || !m.reply || !m.key) return;
+  openedReplies.add(m.date + m.key);
+  if (!m.unread || isRead(m)) return;
+  readQ[rqId(m.date)] = m.key; ls.set(RQKEY, JSON.stringify(readQ));
+  renderAlert(); flushReads();
+}
+let flushing = false;
+async function flushReads() {
+  if (flushing || !TOKEN) return; flushing = true;
+  try {
+    const mine = TOKEN.slice(-12) + '|';
+    for (const id of Object.keys(readQ)) {
+      if (id.indexOf(mine) !== 0) continue;
+      const date = id.slice(mine.length), key = readQ[id];
+      try {
+        const r = await capi({ op: 'mread', date, key });
+        const m = ((S && S.memos) || []).find(x => x.date === date);
+        if (m && m.key === key) m.unread = false;
+        if (r.stale && m) { m.key = r.key; m.unread = true; }   // 그 사이 코치님이 답장을 고쳤어요 → 다시 새 답장
+        delete readQ[id];
+      } catch (e) {
+        if (e.message === 'NO_REPLY' || e.message === 'BAD_VALUE') delete readQ[id];
+        else if (e.message === 'BAD_TOKEN') break;
+        else break;   // 인터넷이 안 되면 다음에 다시 보내요
+      }
+    }
+    ls.set(RQKEY, JSON.stringify(readQ)); cacheSave();
+  } finally { flushing = false; }
+  renderAlert(); renderReplies();
+}
+$('checkTab').addEventListener('click', () => selectConditionTab(false));
+$('replyTab').addEventListener('click', () => selectConditionTab(true));
+function goReply(date) {
+  closeHomePopovers();
+  showPage('condition', true);
+  selectConditionTab(true, date || (unreadReplies()[0] || {}).date || '');
+  if (!date) $('replyTab').focus({ preventScroll: true });
+}
+
+/* ───────── 오늘의 행운쪽지 (포춘쿠키) ─────────
+   한국 시간 날짜마다 문구 하나. 회원마다 하루 한 번 처음 들어왔을 때 자동으로 열려요(서버에 기록). 홈의 포춘쿠키 아이콘으로 다시 볼 수 있어요 */
 const LUCKY = [
   // 꾸준함
   ['천 리 길도 발밑에서 시작된다.', '노자 『도덕경』 64장', '오늘 과제 하나가 그 한 걸음이에요. 작게 시작해도 충분해요.'],
@@ -2232,12 +2555,44 @@ const LUCKY = [
   ['걸으면서 떠오른 생각만이 가치가 있다.', '니체 『우상의 황혼』 「잠언과 화살」 34', '생각이 많을 땐 잠깐 걸어 보세요. 몸이 머리를 정리해 줘요.'],
   ['체력은 건강한 몸의 열쇠일 뿐 아니라, 활기차고 창의적인 지적 활동의 바탕이다.', '존 F. 케네디 「물렁한 미국인」, 『스포츠 일러스트레이티드』 (1960)', '운동은 몸뿐 아니라 일과 공부의 힘도 길러줘요.']
 ];
-function luckyCard(td) {
-  if (!LUCKY.length) return '';
+const FKEY = PFX + 'fd';
+function luckyOf(td) {
   const n = Math.floor(Date.parse(String(td || kstToday()).slice(0, 10) + 'T00:00:00Z') / 864e5);
-  const q = LUCKY[((isNaN(n) ? 0 : n) % LUCKY.length + LUCKY.length) % LUCKY.length];
-  return '<section class="history-card lucky"><h2>🥠 바디오프짐 오늘의 행운 쪽지</h2><p class="lq">' + esc(q[0]) + '</p><p class="ls">- ' + esc(q[1]) + '</p>' + (q[2] ? '<p class="lc">' + esc(q[2]) + '</p>' : '') + '</section>';
+  return LUCKY[((isNaN(n) ? 0 : n) % LUCKY.length + LUCKY.length) % LUCKY.length] || ['', '', ''];
 }
+let fortuneAutoT = null, fortuneOpening = false;
+function showFortune() {
+  if (!S || $('fortune').open || $('app').hidden) return false;
+  const q = luckyOf(S.today);
+  $('fortuneText').textContent = q[0]; $('fortuneSrc').textContent = q[1] ? '- ' + q[1] : ''; $('fortuneLine').textContent = q[2] || '';
+  $('fortune').classList.remove('opened'); $('notePaper').hidden = true; $('cookie').disabled = false; $('fortuneAction').textContent = '포춘쿠키 열기';
+  hideBibiMessage(); closeHomePopovers(); $('replyBubble').hidden = true;
+  try { $('fortune').showModal(); } catch (e) { $('fortune').setAttribute('open', ''); }
+  return true;
+}
+function maybeAutoFortune() {
+  clearTimeout(fortuneAutoT);
+  if (!S || !S._fresh || S.fortuneSeen) return;
+  const mark = TOKEN.slice(-12) + '|' + S.today;
+  if (ls.get(FKEY) === mark) return;
+  fortuneAutoT = setTimeout(() => {
+    if (!S || S.fortuneSeen || document.hidden || $('homePanel').hidden || $('detail').open || rv || ls.get(FKEY) === mark) return;
+    if (!showFortune()) return;
+    S.fortuneSeen = true; ls.set(FKEY, mark); cacheSave();
+    capi({ op: 'mfortune' }).catch(() => { /* 이 폰에는 기록돼 있어요. 서버 기록은 다음 접속 때 다시 */ ls.set(FKEY + 'p', mark); });
+  }, 1050);
+}
+function revealFortune() {
+  $('fortune').classList.add('opened'); $('cookie').disabled = true; $('notePaper').hidden = false;
+  $('fortuneAction').textContent = '오늘도 시작해 볼까요?'; $('fortuneAction').focus({ preventScroll: true });
+}
+function closeFortune() { try { $('fortune').close(); } catch (e) { $('fortune').removeAttribute('open'); } }
+$('fortuneIcon').addEventListener('click', showFortune);
+$('openFortune').addEventListener('click', showFortune);
+$('cookie').addEventListener('click', revealFortune);
+$('fortuneAction').addEventListener('click', () => { if ($('notePaper').hidden) revealFortune(); else closeFortune(); });
+$('closeFortune').addEventListener('click', closeFortune);
+$('fortune').addEventListener('close', () => { renderAlert(); if (!unreadReplies().length) speakAsBibi('오늘도 내 페이스로!'); });
 
 /* ───────── 홈 화면에 추가 · 앱 알림(푸시) ───────── */
 const UA = navigator.userAgent || '';
@@ -2315,12 +2670,12 @@ function applyView(r, first) {
   S = r; logs = new Set(r.logs || []); part = r.part || {}; err = '';
   if (first || dayChanged || !selected) selected = S.today;
 }
-function cacheSave() { if (!S || !TOKEN) return; try { ls.set(CKEY, JSON.stringify(Object.assign({}, S, { logs: [...logs], part, session: null, _c: TOKEN.slice(-12) }))); } catch (e) { /* 무시 */ } }
-function cacheLoad() { try { const c = JSON.parse(ls.get(CKEY) || 'null'); return c && c._c === TOKEN.slice(-12) && c.today === kstToday() && Array.isArray(c.tasks) ? c : null; } catch (e) { return null; } }
+function cacheSave() { if (!S || !TOKEN) return; try { ls.set(CKEY, JSON.stringify(Object.assign({}, S, { logs: [...logs], part, session: null, _fresh: false, _c: TOKEN.slice(-12) }))); } catch (e) { /* 무시 */ } }
+function cacheLoad() { try { const c = JSON.parse(ls.get(CKEY) || 'null'); if (c) c._fresh = false; return c && c._c === TOKEN.slice(-12) && c.today === kstToday() && Array.isArray(c.tasks) ? c : null; } catch (e) { return null; } }
 function renderAll() {
   if (!S) return;
   showScreen('app');
-  renderHome(); renderAlert(); renderCondition(); renderHistory(); renderAssessmentRadar(); renderAssessmentCardio(); renderReports(); renderExtras();
+  renderHome(); renderAlert(); renderCondition(); renderReplies(); renderHistory(); renderAssessmentRadar(); renderAssessmentCardio(); renderReports();
   if (!$('homeSettings').hidden) renderSettings();
   $('loadError').hidden = !err; $('loadErrorText').textContent = err;
 }
@@ -2329,8 +2684,11 @@ async function load(first) {
     const r = await capi({ op: 'view' });
     if (r.session) { TOKEN = cleanTok(r.session); ls.set(SKEY, TOKEN); }   // 로그인 기간이 길게 이어져요
     if (pending > 0 && !first) return;                                       // 저장 중에는 서버 값이 옛것일 수 있어요
+    r._fresh = true;
+    const pf = ls.get(FKEY + 'p'); if (pf && pf === TOKEN.slice(-12) + '|' + r.today && !r.fortuneSeen) { r.fortuneSeen = true; capi({ op: 'mfortune' }).then(() => ls.del(FKEY + 'p'), () => {}); }
     applyView(r, first); cacheSave(); loading = false; renderAll(); pushSync(); scheduleMidnight();
     if (first) { speakAsBibi('안녕하세요, 비비예요!'); scheduleBibiMessage(); }
+    maybeAutoFortune(); flushReads();
   } catch (e) {
     loading = false;
     if (e.message === 'BAD_TOKEN') { endSession(TOKEN.indexOf('s1.') === 0 ? '로그인이 끝났어요. 다시 로그인해 주세요.' : '이 링크는 더 쓸 수 없어요. 코치님께 회원번호와 비밀번호를 받아 로그인해 주세요.'); return; }
@@ -2344,8 +2702,8 @@ function scheduleMidnight() {   // 한국 시간 자정이 지나면 그날 기�
   const now = Date.now(), next = Date.parse(addDays(kstToday(), 1) + 'T00:00:00+09:00');
   midnightT = setTimeout(() => { if (TOKEN) load(false); }, Math.max(1000, next - now + 1500));
 }
-function resetState() { setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
-function endSession(msg) { pushLeave(TOKEN); TOKEN = ''; ls.del(SKEY); ls.del(CKEY); resetState(); showLogin(msg || ''); }
+function resetState() { clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
+function endSession(msg) { pushLeave(TOKEN); TOKEN = ''; ls.del(SKEY); ls.del(CKEY); ls.del(FKEY + 'p'); resetState(); showLogin(msg || ''); }
 function showScreen(which) {
   $('loginScreen').hidden = which !== 'login'; $('app').hidden = which !== 'app'; $('bootScreen').hidden = which !== 'boot' && which !== 'error';
   document.body.classList.toggle('is-login', which === 'login');
@@ -2382,7 +2740,7 @@ $('homeSettingsButton').addEventListener('click', () => toggleHomePopover('homeS
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) { if (!e.target.closest('.home-popover') && !e.target.closest('.home-tool')) closeHomePopovers(); return; }
   const d = b.dataset;
-  if (d.page) { showPage(d.page, true); return; }
+  if (d.page) { closeHomePopovers(); showPage(d.page, true); return; }
   if (!S) { if (b.id === 'bootRetry') { showScreen('boot'); load(true); } return; }
   if (d.date || d.step || b.id === 'today') {
     selected = d.date || (d.step ? addDays(selected, Number(d.step) * 7) : S.today);
@@ -2394,6 +2752,9 @@ document.addEventListener('click', e => {
   if (d.guide) { const t = S.tasks.find(x => x.id === d.guide); if (t) openDetail(t.name + ' · 하는 방법', howHtml(t)); return; }
   if (d.rep) { const r = (S.reports || []).find(x => x.id === d.rep); openReport(d.rep, r ? r.title : ''); return; }
   if (d.rvclose) { closeRv(); return; }
+  if (d.replies !== undefined) { goReply(''); return; }
+  if (d.replyGo) { goReply(d.replyGo); return; }
+  if (d.replyOpen) { const m = (S.memos || []).find(x => x.date === d.replyOpen); readReply(m); renderReplies(); const t = $('replyArea').querySelector('[data-thread="' + d.replyOpen + '"] .answer'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } return; }
   if (d.out) { if (d.out === 'yes') doLogout(); else { outAsk = d.out === 'ask'; renderSettings(); } return; }
   if (d.push) { if (d.push === 'on') pushEnable(); else pushDisable(); return; }
   if (d.install) { closeHomePopovers(); openDetail('홈 화면에 앱처럼 추가하기', installHtml()); return; }
