@@ -5,7 +5,7 @@
  *   ② MA_OPS_ 에 있는 요청 → memberOp_()
  *      cond     컨디션·메모·통증을 한 번에 저장
  *      mread    코치님 답장 한 건을 읽었다고 저장 (회원별·답장별)
- *      mfortune 오늘 행운쪽지를 자동으로 보여줬다고 저장 (회원별, 하루 한 번)
+ *      mfortune 오늘 행운쪽지 팝업을 자동으로 보여줬다고 저장 / open:true 면 쿠키를 열어 쪽지를 봤다고 저장 (회원별, 날짜별)
  * 읽음·행운쪽지 기록은 'memberstate' 탭에 회원 한 줄씩 저장해요 (코치 화면은 이 탭을 읽거나 쓰지 않아요).
  * 회원 본인 것만 읽고 써요. 회원은 로그인 정보(token)로만 확인되고, 다른 회원의 아이디를 보낼 방법이 없어요.
  * Calc.gs(bogCalc_)가 같은 프로젝트에 있어야 해요.
@@ -20,14 +20,15 @@ const MA_ISO_ = /^\d{4}-\d{2}-\d{2}$/;
 function memberType_(c) { return (c && (c.type === '웰니스러버' || c.type === '일반')) ? 'general' : 'athlete'; }
 
 function memberExtra_(c, today) {
-  const out = { type: memberType_(c), assess: null, cardio: null, painDetail: {}, memos: [], fortuneSeen: false };
+  const out = { type: memberType_(c), assess: null, cardio: null, painDetail: {}, memos: [], fortuneSeen: false, fortuneOpened: false };
   try { out.assess = assessOf_(c, today); } catch (e) { out.assess = null; }
   try { out.cardio = cardioOf_(c); } catch (e) { out.cardio = null; }
   try {
     const st = mstateGet_(c._id);
-    out.fortuneSeen = st.fortune === today;
+    out.fortuneSeen = st.fortune === today;          // 오늘 팝업을 이미 자동으로 띄웠어요
+    out.fortuneOpened = st.opened === today;         // 오늘 쿠키를 열어 쪽지를 봤어요
     out.memos = memosOf_(c._id, today, st.reads || {});
-  } catch (e) { out.memos = []; out.fortuneSeen = false; }
+  } catch (e) { out.memos = []; out.fortuneSeen = false; out.fortuneOpened = false; }
   try {
     const p = rowById_('selfpain', c._id + '_' + today);
     (p && p.items || []).forEach(function (x) { if (x && x.d) out.painDetail[String(x.r)] = String(x.d); });
@@ -127,7 +128,7 @@ const MA_STATE_ = 'memberstate';
 function memberOp_(c, req, today) {
   if (req.op === 'cond') return condSave_(c, req, today);
   if (req.op === 'mread') return markReplyRead_(c, req, today);
-  if (req.op === 'mfortune') return markFortune_(c, today);
+  if (req.op === 'mfortune') return markFortune_(c, today, req.open === true);
   throw new Error('BAD_OP');
 }
 
@@ -187,8 +188,10 @@ function markReplyRead_(c, req, today) {
   return { ok: true, date: date, key: key };
 }
 
-// 오늘 행운쪽지를 자동으로 보여줬어요 (같은 날 다른 기기에서 다시 자동으로 뜨지 않아요)
-function markFortune_(c, today) {
-  mstatePut_(c._id, today, function (st) { st.fortune = today; });
-  return { ok: true, date: today };
+// 행운쪽지 기록 (날짜는 서버의 한국 시간 오늘). 팝업을 띄운 것(fortune)과 쿠키를 연 것(opened)을 따로 저장해요
+//  - 팝업: 같은 날 다른 기기에서도 다시 자동으로 뜨지 않아요
+//  - 개봉: 홈의 쿠키 아이콘이 그날은 숨겨져요. 다음 날 새 쿠키
+function markFortune_(c, today, opened) {
+  mstatePut_(c._id, today, function (st) { st.fortune = today; if (opened) st.opened = today; });
+  return { ok: true, date: today, opened: !!opened };
 }
