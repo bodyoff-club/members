@@ -5,6 +5,10 @@
  *  - resetTestToday : 테스트 회원들의 "오늘 컨디션·통증·메모"만 지워요 (미제출 알림을 다시 확인할 때)
  *  - testReply      : T9001 의 가장 최근 메모에 코치 답장을 쓰거나 고쳐요 (코치 화면의 '답변 보내기'와 같은 칸). 새 답장 알림을 다시 볼 때
  *  - resetTestState : 테스트 회원들의 답장 읽음 기록과 '오늘 행운쪽지 봤음' 기록을 지워요 (첫 접속 팝업을 다시 볼 때)
+ *  - testLegacy     : 업데이트 전 상태(리포트만 발행, 기능검사 발행 기록 없음)로 되돌려요. 회원 앱을 열면 예전 공개 기록이 기능검사 발행으로 옮겨지는지 확인할 때
+ * 기능검사 발행 분리 확인용 (seedTest 직후 상태)
+ *  - T9001(일반): 검사 4회 중 1·2·4번째만 기능검사 발행, 3번째는 미발행. 리포트는 2·3·4번째만 발행 (3번째 = 리포트만 발행, 1번째 = 기능검사만 발행)
+ *  - T9002(선수): 검사 3회 모두 기능검사 발행, 리포트는 하나도 발행하지 않음 (리포트 탭 빈 화면)
  * 시트 이름이 [테스트] 로 시작할 때만 동작해요. 운영 시트에서는 아무것도 하지 않고 멈춰요.
  */
 const TEST_SHEET_PREFIX_ = '[테스트]';
@@ -18,7 +22,7 @@ function testGuard_() {
 }
 function testWipe_() {
   const ids = {}; TEST_MEMBERS_.forEach(function (m) { ids[m.id] = true; });
-  ['tasks', 'tlogs', 'training', 'assessments', 'results', 'reports', 'checkins', 'msgs', 'selfpain', 'notes', 'creds', 'clients', 'memberstate'].forEach(function (col) {
+  ['tasks', 'tlogs', 'training', 'assessments', 'results', 'reports', 'apub', 'checkins', 'msgs', 'selfpain', 'notes', 'creds', 'clients', 'memberstate'].forEach(function (col) {
     const ops = rows_(col).filter(function (r) { return ids[r.clientId] || ((col === 'clients' || col === 'creds' || col === 'results' || col === 'memberstate') && ids[r._id]); }).map(function (r) { return { op: 'del', id: r._id }; });
     if (ops.length) applyOps_(col, ops);
   });
@@ -73,23 +77,26 @@ function seedTest() {
       { fmsSq: 3, fmsPu: 2, fmsAsL: 3, fmsAsR: 2, fmsHsL: 2, fmsHsR: 2, fmsLuL: 3, fmsLuR: 2, fmsShL: 3, fmsShR: 2, fmsRsL: 2, fmsRsR: 2, ankL: 10, ankR: 9, olsL: 30, olsR: 32, spL: 40, spR: 42, prone: 75 }
     ];
     var latest = null;
+    const pubA = { 6: true, 7: true, 9: true }, repA = { 7: true, 8: true, 9: true };   // 기능검사 발행: 1·2·4번째 / 리포트 발행: 2·3·4번째
     dist5.forEach(function (v, i) {
       const d = addDays_(today, -2 - 30 * (9 - i)), id = 'TA_AS' + (i + 1);
       const r = Object.assign({ clientId: A.id, date: d, sex: A.sex, dob: A.dob, height: A.h, weight: A.w, runTest: '5분', runDist: v, updatedAt: new Date().toISOString() }, i >= 6 ? fun[i - 6] : {});
       put('assessments', id, r);
-      if (i >= 6) put('reports', id, { clientId: A.id, date: d, title: d + ' 움직임 체크 결과', html: '<p style="font:16px sans-serif;padding:16px">테스트용 리포트예요 (' + d + ').</p>', at: new Date().toISOString() });
+      if (pubA[i]) put('apub', id, { clientId: A.id, date: d, snap: apubSnap_(r), at: d + 'T09:00:00.000Z' });
+      if (repA[i]) put('reports', id, { clientId: A.id, date: d, title: d + ' 움직임 체크 결과', html: '<p style="font:16px sans-serif;padding:16px">테스트용 리포트예요 (' + d + ').</p>', at: d + 'T10:00:00.000Z' });
       if (i === 9) latest = r;
     });
     [[-45, '12분', 1840, ''], [-15, '12분', 1980, ''], [-50, '2.4km', null, '15:40'], [-20, '2.4km', null, '14:55']].forEach(function (x, i) {
       put('assessments', 'TA_RUN' + (i + 1), { clientId: A.id, date: addDays_(today, x[0]), sex: A.sex, dob: A.dob, height: A.h, weight: A.w, runTest: x[1], runDist: x[2], runTime: x[3], updatedAt: new Date().toISOString() });
     });
     put('results', A.id, { clientId: A.id, snap: testSnap_(C, latest, dist5[8]), pubAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-    // 검사 기록 B: 선수 항목 3회, 모두 리포트 발행. 심폐 결과는 공개하지 않음(회원 화면에 안 보여야 해요)
+    // 검사 기록 B: 선수 항목 3회, 모두 기능검사 발행 · 리포트는 발행하지 않음. 심폐 결과도 공개하지 않음(회원 화면에 안 보여야 해요)
     const B = TEST_MEMBERS_[1];
     [[-70, 0], [-40, 1], [-6, 2]].forEach(function (x) {
       const d = addDays_(today, x[0]), j = x[1], id = 'TB_AS' + (j + 1);
-      put('assessments', id, { clientId: B.id, date: d, sex: B.sex, dob: B.dob, height: B.h, weight: B.w, ankL: 9 + j, ankR: 8 + j, ohs: 1 + Math.min(j, 1), slsL: 1 + Math.min(j, 1), slsR: 1, spL: 30 + 6 * j, spR: 34 + 6 * j, prone: 55 + 8 * j, crL: 14 + 3 * j, crR: 15 + 3 * j, jlj: 165 + 8 * j, hdL: 125 + 8 * j, hdR: 118 + 8 * j, kot: 3 + 0.5 * j, mbt: 3.5 + 0.4 * j, ckN: 17 + 2 * j, ssc: 20 + 2 * j, gpL: 19 + j, gpR: 21 + j, runTest: '5분', runDist: 980 + 40 * j, updatedAt: new Date().toISOString() });
-      put('reports', id, { clientId: B.id, date: d, title: d + ' 움직임 체크 결과', html: '<p style="font:16px sans-serif;padding:16px">테스트용 리포트예요 (' + d + ').</p>', at: new Date().toISOString() });
+      const rb = { clientId: B.id, date: d, sex: B.sex, dob: B.dob, height: B.h, weight: B.w, ankL: 9 + j, ankR: 8 + j, ohs: 1 + Math.min(j, 1), slsL: 1 + Math.min(j, 1), slsR: 1, spL: 30 + 6 * j, spR: 34 + 6 * j, prone: 55 + 8 * j, crL: 14 + 3 * j, crR: 15 + 3 * j, jlj: 165 + 8 * j, hdL: 125 + 8 * j, hdR: 118 + 8 * j, kot: 3 + 0.5 * j, mbt: 3.5 + 0.4 * j, ckN: 17 + 2 * j, ssc: 20 + 2 * j, gpL: 19 + j, gpR: 21 + j, runTest: '5분', runDist: 980 + 40 * j, updatedAt: new Date().toISOString() };
+      put('assessments', id, rb);
+      put('apub', id, { clientId: B.id, date: d, snap: apubSnap_(rb), at: d + 'T09:00:00.000Z' });
     });
     // 컨디션과 함께 보낸 메모 + 코치 답장 (A: 답장 2개·대기 1개, B: 답장 1개)
     const memo = function (m, dd, text, reply, replyDaysAgo) {
@@ -103,6 +110,7 @@ function seedTest() {
     memo(B, -2, '점프 착지할 때 발목이 살짝 흔들려요.', '착지할 때 무릎을 발끝 방향으로 보내고 2초 멈춰 보세요. 다음 시간에 영상으로 같이 볼게요.', 1);
     put('notes', 'TESTA_note1', { clientId: A.id, date: addDays_(today, -2), cat: '운동', shareText: '이번 주는 글루트 브릿지 멈춤 시간을 2초로 지켜 주세요.' });
     bumpCols_(COLS);
+    PropertiesService.getScriptProperties().setProperty('APUB_MIG_V1', 'seedTest ' + new Date().toISOString());   // 테스트 데이터는 이미 분리된 상태로 만들어요 (옮기기 건너뜀)
   } finally { lock.releaseLock(); }
   Logger.log('테스트 데이터를 만들었어요. 아래 회원번호·비밀번호는 이 실행 기록에서만 보여요 (다시 실행하면 새 비밀번호로 바뀌어요).\n' + out.join('\n'));
   return out;
@@ -147,4 +155,19 @@ function resetTestToday() {
   try { ['checkins', 'selfpain', 'msgs'].forEach(function (col) { applyOps_(col, TEST_MEMBERS_.map(function (m) { return { op: 'del', id: m.id + '_' + today }; })); }); bumpCols_(['checkins', 'selfpain', 'msgs']); }
   finally { lock.releaseLock(); }
   Logger.log('테스트 회원의 오늘(' + today + ') 컨디션·통증·메모를 지웠어요.');
+}
+
+// 업데이트 전 상태 흉내: 테스트 회원의 기능검사 발행 기록을 지우고 '옮기기 완료' 표시도 지워요.
+// 그다음 회원 앱(또는 코치 화면)을 열면, 리포트가 발행된 검사(T9001 2·3·4번째)만 기능검사 발행으로 옮겨져요. 리포트가 없는 1번째는 옮겨지지 않아요.
+function testLegacy() {
+  testGuard_();
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const ids = {}; TEST_MEMBERS_.forEach(function (m) { ids[m.id] = true; });
+    const ops = rows_('apub').filter(function (r) { return ids[r.clientId]; }).map(function (r) { return { op: 'del', id: r._id }; });
+    if (ops.length) applyOps_('apub', ops);
+    PropertiesService.getScriptProperties().deleteProperty('APUB_MIG_V1');
+    bumpCols_(['apub']);
+  } finally { lock.releaseLock(); }
+  Logger.log('기능검사 발행 기록을 지우고 옮기기 표시를 지웠어요. 회원 앱을 열면 리포트가 발행된 검사만 다시 발행 상태가 돼요.');
 }
