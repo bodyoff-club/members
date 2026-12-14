@@ -490,7 +490,7 @@ function fromPct(v, p10, p50, p90) {
   return { p: normCdf(z), z, med: p50, p75: p50 + 0.6745 * su, sd: (sl + su) / 2 };
 }
 const lerp3 = (tab, age) => { const x = Math.min(17.5, Math.max(9.5, age)) - 9.5, i = Math.min(7, Math.floor(x)), f = x - i; return tab[i].map((v, j) => v + (tab[i + 1][j] - v) * f); };
-    return { calc: calc, P: DEFAULT_PARAMS, RUN_TESTS: RUN_TESTS, runRate: runRate, runFmtTime: runFmtTime };
+    return { calc: calc, P: DEFAULT_PARAMS, RUN_TESTS: RUN_TESTS, RUN_LV: RUN_LV, runRate: runRate, runFmtTime: runFmtTime };
   })();
   return BOG_CALC_CACHE_;
 }

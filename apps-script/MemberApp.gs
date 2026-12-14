@@ -1,7 +1,7 @@
 /**
  * 바디오프짐 회원 앱(블랙 앤 옐로우 화면)용 서버 코드
  * Code.gs 의 capi() 가 두 곳에서 불러요.
- *   ① op:'view' 응답에 memberExtra_() 결과를 더해요 (회원 유형 · 기능평가 · 심폐지구력 기록 · 통증 앞/뒤 부위 · 메모와 코치님 답장 · 행운쪽지 본 날)
+ *   ① op:'view' 응답에 memberExtra_() 결과를 더해요 (회원 유형 · 기능평가 · 심폐지구력 기록과 공개 결과의 최신 비교 문구 · 통증 앞/뒤 부위 · 메모와 코치님 답장 · 행운쪽지 본 날)
  *   ② MA_OPS_ 에 있는 요청 → memberOp_()
  *      cond     컨디션·메모·통증을 한 번에 저장
  *      mread    코치님 답장 한 건을 읽었다고 저장 (회원별·답장별)
@@ -14,6 +14,10 @@
 // 코치 앱의 영역 이름·순서와 같아요 (coach index.html 의 WLAX · ATAX)
 const MA_AX_GENERAL_ = ['하체 가동성', '발목 가동성', '한발 지지력', '좌우 균형', '반사적 코어', '몸통 안정성', '상체 근력', '어깨 가동성', '한 발 균형', '체간 지구력', '심폐지구력'];
 const MA_AX_ATHLETE_ = ['발목 가동성', '고관절 가동성', '어깨 가동성', '스쿼트·정렬', '착지 조절', '동적 균형', '코어 지구력', '코어 파워', '종아리 지구력', '점프력', '한 발 순발력', '측방 민첩성', '상체 순발력', '악력', '상체 안정성', '심폐지구력', '좌우 균형'];
+// 코치 앱이 '임시 기준'으로 두고 고객 리포트 '한눈에 보기'에서 빼는 영역 (coach index.html 의 isTempAx: WLAX·ATAX 4번째 값이 1이고, 선수의 JUDGED_TMP 는 제외)
+// 회원 앱 기능평가 그래프에서도 똑같이 빼요. 코치 앱에서 이 목록이 바뀌면 여기도 같이 바꿔 주세요.
+const MA_TMP_GENERAL_ = ['한 발 균형', '체간 지구력', '심폐지구력'];
+const MA_TMP_ATHLETE_ = ['고관절 가동성', '어깨 가동성', '코어 지구력', '코어 파워', '악력', '심폐지구력'];
 const MA_ISO_ = /^\d{4}-\d{2}-\d{2}$/;
 
 // 코치가 회원 정보에서 고른 구분: 웰니스러버(예전 값 '일반' 포함) = 일반인, 그 밖 = 선수 (코치 앱 isWLType 과 같아요)
@@ -23,6 +27,7 @@ function memberExtra_(c, today) {
   const out = { type: memberType_(c), assess: null, cardio: null, painDetail: {}, memos: [], fortuneSeen: false, fortuneOpened: false };
   try { out.assess = assessOf_(c, today); } catch (e) { out.assess = null; }
   try { out.cardio = cardioOf_(c); } catch (e) { out.cardio = null; }
+  try { const rs = resultNow_(c); if (rs !== undefined) out.result = rs; } catch (e) { /* 저장된 공개본(result)을 그대로 써요 */ }
   try {
     const st = mstateGet_(c._id);
     out.fortuneSeen = st.fortune === today;          // 오늘 팝업을 이미 자동으로 띄웠어요
@@ -49,7 +54,8 @@ function assessOf_(c, today) {
   const pub = {};
   crow_('reports').forEach(function (r) { if (r.clientId === c._id) pub[r._id] = true; });
   const rows = maByDate_(crow_('assessments').filter(function (a) { return a.clientId === c._id && pub[a._id] && MA_ISO_.test(String(a.date || '')) && a.date <= today; }));
-  const type = memberType_(c), axes = type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_, C = bogCalc_();
+  const type = memberType_(c), tmp = type === 'general' ? MA_TMP_GENERAL_ : MA_TMP_ATHLETE_, C = bogCalc_();
+  const axes = (type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_).filter(function (a) { return tmp.indexOf(a) < 0; });
   const scored = [];
   rows.forEach(function (r) {
     var k; try { k = C.calc(r, C.P); } catch (e) { return; }
@@ -79,6 +85,36 @@ function cardioOf_(c) {
     if (v === null || v === undefined || !isFinite(v) || k.runVo2 === null || k.runVo2 === undefined) return;   // 범위를 벗어난 입력은 코치 화면처럼 빼요
     out.push({ date: String(r.date), t: String(r.runTest), v: Math.round(v) });
   });
+  return out;
+}
+
+/* 공개한 심폐지구력 결과의 비교 문구를 지금 코치 화면 계산으로 다시 맞춰요.
+   공개본(results 탭)은 공개한 순간의 문구를 저장해 두어서, 그 뒤 코치 앱의 기준·문구가 바뀌면(예: '상위 93%' → '하위 7%', 심폐 나이 추가)
+   회원 화면만 예전 문구로 남아요. 같은 날짜·같은 검사의 기록이 공개 때와 같은 값(VO₂max)일 때만 다시 계산하고,
+   기록을 고친 뒤 다시 공개하지 않았으면 공개본을 그대로 보여줘요. 코치가 고른 공개 범위(또래 비교 포함 여부)는 그대로 지켜요.
+   돌려주는 값: 새 result / undefined(손대지 않음) */
+function resultNow_(c) {
+  if (typeof resultOf_ !== 'function') return undefined;
+  const base = resultOf_(c._id);
+  if (!base || !base.cmp || !MA_ISO_.test(String(base.date || ''))) return undefined;
+  const C = bogCalc_();
+  if (!C.RUN_LV) return undefined;   // 예전 Calc.gs 면 손대지 않아요
+  const rows = maByDate_(crow_('assessments').filter(function (a) { return a.clientId === c._id && String(a.date) === base.date && C.RUN_TESTS[a.runTest] && C.RUN_TESTS[a.runTest].short === base.short; }));
+  if (!rows.length) return undefined;
+  const k = C.calc(rows[rows.length - 1], C.P);
+  if (k.runVo2 === null || k.runVo2 === undefined || Math.round(k.runVo2 * 10) / 10 !== base.vo2) return undefined;
+  const adult = base.kind === 'adult' && k.runAdult && k.runPct !== null, youth = base.kind === 'youth' && !k.runAdult && k.runYPct !== null && k.runYPct !== undefined;
+  if (!adult && !youth) return undefined;
+  const p = adult ? k.runPct : k.runYPct, rt = C.runRate(p), LV = C.RUN_LV;
+  // 등급 막대 위치 (coach index.html 의 runPos 와 같아요)
+  const idx = LV.map(function (x) { return x[2]; }).reduce(function (a, lo, i) { return p >= lo ? i : a; }, 0), hi = (LV[idx + 1] || [0, 0, 1])[2];
+  const pos = Math.max(2, Math.min(98, (idx + (Math.min(p, hi) - LV[idx][2]) / (hi - LV[idx][2])) / 6 * 100));
+  const out = Object.assign({}, base, {
+    lvIdx: idx, lvTxt: rt.t, pos: Math.round(pos * 10) / 10,
+    pctTxt: adult ? k.runPctTxt : k.runYPctTxt, group: adult ? k.runGroupTxt : k.runYGroupTxt,
+    fitAge: String(k.runFageTxt || ''), fitAgeSub: String(k.runFageSub || '')
+  });
+  if (youth) out.hfzTxt = k.runHfz ? String(k.runHfzTxt || '') : '';
   return out;
 }
 
