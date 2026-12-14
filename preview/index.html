@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <script src="preview/config.js"></script>
-<script>try { document.documentElement.dataset.bibi = localStorage.getItem((self.BOG_PREVIEW ? 'bogp_' : 'bog_') + 'bibi') || 'auto'; } catch (e) { document.documentElement.dataset.bibi = 'auto'; }</script>
+<script>try { document.documentElement.dataset.bibi = (function (m) { return m === 'auto' || m === 'off' ? m : 'on'; })(localStorage.getItem((self.BOG_PREVIEW ? 'bogp_' : 'bog_') + 'bibi')); } catch (e) { document.documentElement.dataset.bibi = 'on'; }</script>
 <style>
 :root {
   color-scheme: light;
@@ -1821,7 +1821,6 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
   <form method="dialog"><button>닫기</button></form>
 </dialog>
 <div id="toast" hidden role="status"></div>
-<div class="preview-badge">검수용 · 테스트 데이터</div>
 <script>
 /* 바디오프짐 회원 앱 — 화면 동작
    서버: 구글 Apps Script 웹앱 (config.js 의 BOG_API). 로그인·회원 확인은 서버가 해요.
@@ -2021,10 +2020,10 @@ function toggleHomePopover(n) {
   $(n).hidden = false; $(n + 'Button').setAttribute('aria-expanded', 'true');
 }
 let outAsk = false;
-/* 비비 애니메이션: 기기 설정 따르기(auto) · 항상 켜기(on) · 끄기(off). 이 기기에만 저장, 바로 적용 (CSS 는 html[data-bibi]) */
-const BIBI_KEY = PFX + 'bibi', BIBI_MODES = [['auto', '기기 설정 따르기'], ['on', '항상 켜기'], ['off', '끄기']];
-const bibiMode = () => { const m = ls.get(BIBI_KEY); return m === 'on' || m === 'off' ? m : 'auto'; };
-function setBibiMode(m) { if (m === 'auto') ls.del(BIBI_KEY); else ls.set(BIBI_KEY, m); document.documentElement.dataset.bibi = bibiMode(); renderSettings(); }
+/* 비비 애니메이션: 항상 켜기(on, 기본값) · 기기 설정 따르기(auto) · 끄기(off). 고른 값은 이 기기에 저장, 바로 적용 (CSS 는 html[data-bibi]) */
+const BIBI_KEY = PFX + 'bibi', BIBI_MODES = [['on', '항상 켜기'], ['auto', '기기 설정 따르기'], ['off', '끄기']];
+const bibiMode = () => { const m = ls.get(BIBI_KEY); return m === 'auto' || m === 'off' ? m : 'on'; };
+function setBibiMode(m) { ls.set(BIBI_KEY, m); document.documentElement.dataset.bibi = bibiMode(); renderSettings(); }
 document.documentElement.dataset.bibi = bibiMode();
 function renderSettings() {
   if (!S) return;
@@ -2802,5 +2801,6 @@ if ('serviceWorker' in navigator) window.addEventListener('load', () => {
   navigator.serviceWorker.register('preview/sw.js', { scope: 'preview/' }).catch(() => { /* 무시 */ });
 });
 </script>
+<div class="preview-badge">검수용 · 테스트 데이터</div>
 </body>
 </html>
