@@ -888,7 +888,7 @@ dialog button, .review button { color: #242323; }
 
 .assessment-panel { color-scheme: light; color: #242320; padding: 4px 0 10px; }
 .assessment-panel h1 { margin-bottom: 6px; }
-.assessment-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 0 0 12px; border-radius: 14px; background: #efede6; }
+.assessment-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; margin: 0 0 12px; border-radius: 14px; background: #efede6; }
 .assessment-switch button { min-width: 0; min-height: 44px; border: 0; border-radius: 11px; background: transparent; color: #575145; padding: 2px; font-size: 12px; font-weight: 680; white-space: nowrap; }
 .assessment-switch button[aria-selected="true"] { background: #fae17e; color: #282314; }
 .assessment-panel :focus-visible { outline: 2px solid #3d5ea6; outline-offset: 2px; }
@@ -1575,7 +1575,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
                 <label for="painIntensity">통증 강도</label>
                 <select id="painIntensity" aria-describedby="painIntensityHint">
                   <option value="">강도 고르기</option>
-                  <option value="2">2점</option><option value="4">4점</option><option value="6">6점</option><option value="8">8점</option><option value="10">10점</option>
+                  <option value="1">1점</option><option value="2">2점</option><option value="3">3점</option><option value="4">4점</option><option value="5">5점</option><option value="6">6점</option><option value="7">7점</option><option value="8">8점</option><option value="9">9점</option><option value="10">10점</option>
                 </select>
                 <div id="painIntensityHint">
                   <p class="pain-map-copy">내가 느낀 통증에 가장 가까운 점수를 골라주세요.</p>
@@ -1701,11 +1701,12 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
       <section class="assessment-panel" id="assessmentPanel" aria-labelledby="assessmentTitle" hidden>
         <h1 id="assessmentTitle" tabindex="-1">운동검사</h1>
         <div class="assessment-switch" id="assessmentTabs" role="tablist" aria-label="운동검사 보기">
-          <button type="button" role="tab" id="radarTab" data-assessment-tab="radar" aria-controls="assessmentRadar" aria-selected="true">기능평가</button>
+          <button type="button" role="tab" id="radarTab" data-assessment-tab="radar" aria-controls="assessmentRadar" aria-selected="true">기능검사</button>
           <button type="button" role="tab" id="cardioTab" data-assessment-tab="cardio" aria-controls="assessmentCardio" aria-selected="false" tabindex="-1">심폐지구력</button>
+          <button type="button" role="tab" id="reportTab" data-assessment-tab="report" aria-controls="assessmentReport" aria-selected="false" tabindex="-1">리포트</button>
         </div>
         <section id="assessmentRadar" role="tabpanel" aria-labelledby="radarTab">
-          <p class="history-card empty-card" id="radarEmpty" hidden>코치님이 기능평가 결과를 회원 앱에 발행하면 여기에서 볼 수 있어요.</p>
+          <p class="history-card empty-card" id="radarEmpty" hidden>아직 발행된 기능검사 결과가 없어요.</p>
           <figure class="radar-card" id="radarCard">
             <div class="radar-card-head">
               <div><h2>내 기능평가 변화</h2><p class="radar-cohort" id="radarCohort"></p></div>
@@ -1756,7 +1757,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
             <p class="cardio-caption" id="cardioGoalDetail"></p>
           </section>
           <details class="history-card cardio-peer" id="cardioPeer">
-            <summary>또래 비교 <span class="cardio-caption">참고</span></summary>
+            <summary><span id="cardioPeerTitle">같은 성별·연령과 비교</span> <span class="cardio-caption">참고</span></summary>
             <p class="cardio-peer-value" id="cardioPeerValue"></p>
             <p class="cardio-caption" id="cardioPeerBasis"></p>
             <div class="cardio-peer-track" id="cardioPeerTrack" aria-hidden="true"></div>
@@ -1764,7 +1765,10 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
           </details>
           
         </section>
-        <section class="history-card report-card" id="reportCard" hidden><h2>코치님 리포트</h2><div id="reportList"></div></section>
+        <section id="assessmentReport" role="tabpanel" aria-labelledby="reportTab" hidden>
+          <p class="history-card empty-card" id="reportEmpty" hidden>아직 발행된 리포트가 없어요.</p>
+          <section class="history-card report-card" id="reportCard" hidden><h2>코치님 리포트</h2><div id="reportList"></div></section>
+        </section>
       </section>
       
     </main>
@@ -2300,22 +2304,22 @@ $('historyNextMonth').addEventListener('click', () => moveHistoryMonth(1));
 $('historyCalendar').addEventListener('click', e => { const b = e.target.closest('button'), d = b && b.dataset.historyDate; if (!d) return; historyDate = d; renderHistoryJournal(); const f = $('historyCalendar').querySelector('[data-history-date="' + d + '"]'); if (f) f.focus({ preventScroll: true }); });
 
 /* ───────── 운동검사: 기능평가 ───────── */
-const assessmentTabs = ['radar', 'cardio'];
+const assessmentTabs = ['radar', 'cardio', 'report'];
 let assessmentTab = 'radar';
 function setAssessmentTab(tab, focus = false) {
   if (!assessmentTabs.includes(tab)) return;
-  assessmentTab = tab; $('assessmentRadar').hidden = tab !== 'radar'; $('assessmentCardio').hidden = tab !== 'cardio';
+  assessmentTab = tab; $('assessmentRadar').hidden = tab !== 'radar'; $('assessmentCardio').hidden = tab !== 'cardio'; $('assessmentReport').hidden = tab !== 'report';
   for (const c of $('assessmentTabs').querySelectorAll('button')) { const on = c.dataset.assessmentTab === tab; c.setAttribute('aria-selected', String(on)); c.tabIndex = on ? 0 : -1; if (on && focus) c.focus(); }
 }
 $('assessmentTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setAssessmentTab(b.dataset.assessmentTab); });
-$('assessmentTabs').addEventListener('keydown', e => { const i = assessmentTabs.indexOf(assessmentTab), t = { Home: 0, End: 1, ArrowRight: (i + 1) % 2, ArrowLeft: (i + 1) % 2 }[e.key]; if (t == null) return; e.preventDefault(); setAssessmentTab(assessmentTabs[t], true); });
+$('assessmentTabs').addEventListener('keydown', e => { const i = assessmentTabs.indexOf(assessmentTab), L = assessmentTabs.length, t = { Home: 0, End: L - 1, ArrowRight: (i + 1) % L, ArrowLeft: (i + L - 1) % L }[e.key]; if (t == null) return; e.preventDefault(); setAssessmentTab(assessmentTabs[t], true); });
 function renderAssessmentRadar() {
   const A = S.assess, has = !!(A && A.n > 0 && A.axes.length);
   $('radarCard').hidden = !has; $('radarDetails').hidden = !has; $('radarEmpty').hidden = has;
   if (!has) return;
   const n = A.n, label = r => r.kind === 'first' ? '첫 검사' : r.kind === 'previous' ? '직전' : (n === 1 ? '첫 검사' : '최신');
   const recs = A.recs, latest = recs[recs.length - 1], axes = A.axes;
-  $('radarCohort').textContent = (A.type === 'general' ? '일반인' : '선수') + ' 항목 · 코치님이 공개한 검사';
+  $('radarCohort').textContent = (A.type === 'general' ? '일반인' : '선수') + ' 항목 · 코치님이 발행한 검사';
   $('radarLatest').textContent = latest.no + '차 · ' + shortDate(latest.date);
   $('radarLegend').innerHTML = recs.map(r => '<span class="radar-key--' + (n === 1 ? 'latest' : r.kind) + '"><i aria-hidden="true"></i><strong>' + label(r) + '</strong> ' + r.no + '차 · ' + shortDate(r.date) + '</span>').join('');
   const cx = 180, cy = 158, radius = 98, angles = axes.map((_, i) => (i / axes.length) * Math.PI * 2 - Math.PI / 2);
@@ -2392,7 +2396,8 @@ function renderAssessmentCardio() {
   $('cardioPeer').hidden = !cmp;
   if (cmp) {
     $('cardioPeerValue').textContent = r.pctTxt + (r.lvTxt ? ' · ' + r.lvTxt : '');
-    $('cardioPeerBasis').textContent = [r.group, r.fitAge ? '심폐 나이 ' + r.fitAge : '', r.kind === 'youth' ? '일반 청소년 자료와 견준 참고값' : ''].filter(Boolean).join(' · ');
+    $('cardioPeerTitle').textContent = r.kind === 'youth' ? '일반 청소년과 비교' : '같은 성별·연령과 비교';   // 코치 페이지·결과 리포트와 같은 이름
+    $('cardioPeerBasis').textContent = [r.group, r.fitAge ? (r.kind === 'youth' ? '심폐 나이 (참고) ' : '심폐 나이 ') + r.fitAge + (r.fitAgeSub ? ' (' + r.fitAgeSub + ')' : '') : '', r.kind === 'youth' ? '일반 청소년 자료와 견준 참고값' : ''].filter(Boolean).join(' · ');
     $('cardioPeerTrack').style.setProperty('--peer-position', Math.max(2, Math.min(98, r.pos || 0)) + '%');
   }
 }
@@ -2403,8 +2408,10 @@ $('cardioTestTabs').addEventListener('keydown', e => { const i = { Home: 0, End:
 let rv = null; const repHtml = {};
 function renderReports() {
   const rs = (S && S.reports) || [];
-  $('reportCard').hidden = !rs.length;
-  $('reportList').innerHTML = rs.map(r => '<button type="button" class="report-row" data-rep="' + esc(r.id) + '"><span><b>' + esc(r.title || '리포트') + '</b><i>' + esc(String(r.date || '').slice(0, 10)) + '</i></span><em>보기 ›</em></button>').join('');
+  $('reportCard').hidden = !rs.length; $('reportEmpty').hidden = !!rs.length;
+  const pubDay = r => { const t = r.at ? new Date(r.at) : null; return t && !isNaN(t) ? t.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }) : String(r.date || '').slice(0, 10); };   // 발행일(한국 날짜)
+  const list = rs.slice().sort((a, b) => String(b.at || b.date || '').localeCompare(String(a.at || a.date || '')));   // 최신 발행순
+  $('reportList').innerHTML = list.map(r => '<button type="button" class="report-row" data-rep="' + esc(r.id) + '"><span><b>' + esc(r.title || '리포트') + '</b><i>' + esc(pubDay(r)) + ' 발행</i></span><em>보기 ›</em></button>').join('');
 }
 async function openReport(id, title) {
   rv = { id, title, html: repHtml[id] || '', busy: !repHtml[id], err: '' }; try { history.pushState({ rv: 1 }, ''); } catch (e) { /* 무시 */ } drawRv();
