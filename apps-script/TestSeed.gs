@@ -3,6 +3,8 @@
  * 가상의 테스트 회원 2명과 과제·운동기록·검사 기록을 테스트 시트에 만들어요.
  *  - seedTest       : 테스트 데이터 만들기 (다시 실행하면 테스트 회원 데이터를 지우고 새로 만들어요). 실행 기록에 회원번호·비밀번호가 나와요.
  *  - resetTestToday : 테스트 회원들의 "오늘 컨디션·통증·메모"만 지워요 (미제출 알림을 다시 확인할 때)
+ *  - testReply      : T9001 의 가장 최근 메모에 코치 답장을 쓰거나 고쳐요 (코치 화면의 '답변 보내기'와 같은 칸). 새 답장 알림을 다시 볼 때
+ *  - resetTestState : 테스트 회원들의 답장 읽음 기록과 '오늘 행운쪽지 봤음' 기록을 지워요 (첫 접속 팝업을 다시 볼 때)
  * 시트 이름이 [테스트] 로 시작할 때만 동작해요. 운영 시트에서는 아무것도 하지 않고 멈춰요.
  */
 const TEST_SHEET_PREFIX_ = '[테스트]';
@@ -16,8 +18,8 @@ function testGuard_() {
 }
 function testWipe_() {
   const ids = {}; TEST_MEMBERS_.forEach(function (m) { ids[m.id] = true; });
-  ['tasks', 'tlogs', 'training', 'assessments', 'results', 'reports', 'checkins', 'msgs', 'selfpain', 'notes', 'creds', 'clients'].forEach(function (col) {
-    const ops = rows_(col).filter(function (r) { return ids[r.clientId] || ((col === 'clients' || col === 'creds' || col === 'results') && ids[r._id]); }).map(function (r) { return { op: 'del', id: r._id }; });
+  ['tasks', 'tlogs', 'training', 'assessments', 'results', 'reports', 'checkins', 'msgs', 'selfpain', 'notes', 'creds', 'clients', 'memberstate'].forEach(function (col) {
+    const ops = rows_(col).filter(function (r) { return ids[r.clientId] || ((col === 'clients' || col === 'creds' || col === 'results' || col === 'memberstate') && ids[r._id]); }).map(function (r) { return { op: 'del', id: r._id }; });
     if (ops.length) applyOps_(col, ops);
   });
 }
@@ -89,6 +91,16 @@ function seedTest() {
       put('assessments', id, { clientId: B.id, date: d, sex: B.sex, dob: B.dob, height: B.h, weight: B.w, ankL: 9 + j, ankR: 8 + j, ohs: 1 + Math.min(j, 1), slsL: 1 + Math.min(j, 1), slsR: 1, spL: 30 + 6 * j, spR: 34 + 6 * j, prone: 55 + 8 * j, crL: 14 + 3 * j, crR: 15 + 3 * j, jlj: 165 + 8 * j, hdL: 125 + 8 * j, hdR: 118 + 8 * j, kot: 3 + 0.5 * j, mbt: 3.5 + 0.4 * j, ckN: 17 + 2 * j, ssc: 20 + 2 * j, gpL: 19 + j, gpR: 21 + j, runTest: '5분', runDist: 980 + 40 * j, updatedAt: new Date().toISOString() });
       put('reports', id, { clientId: B.id, date: d, title: d + ' 움직임 체크 결과', html: '<p style="font:16px sans-serif;padding:16px">테스트용 리포트예요 (' + d + ').</p>', at: new Date().toISOString() });
     });
+    // 컨디션과 함께 보낸 메모 + 코치 답장 (A: 답장 2개·대기 1개, B: 답장 1개)
+    const memo = function (m, dd, text, reply, replyDaysAgo) {
+      const d = addDays_(today, dd), data = { clientId: m.id, date: d, text: text, at: d + 'T12:00:00.000Z', read: true };
+      if (reply) { data.reply = reply; data.replyAt = addDays_(today, -replyDaysAgo) + 'T09:30:00.000Z'; }
+      put('msgs', m.id + '_' + d, data);
+    };
+    memo(A, -1, '글루트 브릿지를 할 때 위에서 얼마나 멈추면 좋을까요?', '이번 주는 글루트 브릿지 멈춤 시간을 2초로 지켜 주세요. 다음 수업에서 같이 확인해 봐요.', 0);
+    memo(A, -4, '이번 주는 아침에 운동하니까 꾸준히 할 수 있었어요.', '아침 시간이 잘 맞으셨군요! 다음 주 과제도 아침에 하기 좋게 짧게 나눠 드릴게요.', 3);
+    memo(A, -6, '오른쪽 무릎이 계단 내려갈 때 조금 불편했어요.', '', 0);
+    memo(B, -2, '점프 착지할 때 발목이 살짝 흔들려요.', '착지할 때 무릎을 발끝 방향으로 보내고 2초 멈춰 보세요. 다음 시간에 영상으로 같이 볼게요.', 1);
     put('notes', 'TESTA_note1', { clientId: A.id, date: addDays_(today, -2), cat: '운동', shareText: '이번 주는 글루트 브릿지 멈춤 시간을 2초로 지켜 주세요.' });
     bumpCols_(COLS);
   } finally { lock.releaseLock(); }
@@ -107,6 +119,27 @@ function testSnap_(C, r, prevDist) {
     change: { txt: lvl === 0 ? '변화 없음 (측정 오차 범위)' : rel > 0 ? (lvl === 2 ? '뚜렷한 향상' : '향상 중') : (lvl === 2 ? '뚜렷한 감소' : '소폭 감소'), dTxt: (d >= 0 ? '+' : '−') + Math.abs(Math.round(d)) + ' m', cls: lvl === 0 ? 'none' : rel > 0 ? 'ok' : 'warn', prevDate: addDays_(r.date, -30) },
     goalTxt: Math.ceil(k.runDist * 1.04 / 10) * 10 + ' m', goalNote: '지금 기록보다 4% 더 멀리', retest: addDays_(r.date, 56).slice(5).replace('-', '/') + ' ~ ' + addDays_(r.date, 84).slice(5).replace('-', '/'),
     zones: (k.runZones || []).slice(0, 3).map(function (z) { return { name: z.name, pace: pace(z.speed[0], z.speed[1]), hr: z.hr ? z.hr[0] + '–' + z.hr[1] : '', rpe: String(z.rpe) }; }) };
+}
+function testReply() {
+  testGuard_();
+  const A = TEST_MEMBERS_[0], today = today_(), lock = LockService.getScriptLock(); lock.waitLock(25000);
+  var msg = '';
+  try {
+    const m = rows_('msgs').filter(function (x) { return x.clientId === A.id && String(x.text || '').trim(); }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); })[0];
+    if (!m) throw new Error('T9001 이 보낸 메모가 없어요. 회원 앱에서 메모를 써서 컨디션을 먼저 보내 주세요.');
+    const now = new Date(), hm = Utilities.formatDate(now, 'Asia/Seoul', 'HH:mm');
+    applyOps_('msgs', [{ op: 'patch', id: m._id, data: { reply: '테스트 답장이에요 (' + hm + '). 메모 잘 읽었어요. 오늘도 무리하지 말고 내 페이스로 해 봐요!', replyAt: now.toISOString(), read: true } }]);
+    bumpCols_(['msgs']);
+    msg = m.date + ' 메모에 테스트 답장을 ' + (m.reply ? '고쳐' : '새로') + ' 썼어요. 회원 앱을 다시 열면 새 답장 알림이 떠요.';
+  } finally { lock.releaseLock(); }
+  Logger.log(msg);
+}
+function resetTestState() {
+  testGuard_();
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try { applyOps_('memberstate', TEST_MEMBERS_.map(function (m) { return { op: 'del', id: m.id }; })); }
+  finally { lock.releaseLock(); }
+  Logger.log('테스트 회원의 답장 읽음 기록과 오늘 행운쪽지 기록을 지웠어요. 다시 열면 행운쪽지 팝업과 새 답장 알림이 다시 떠요.');
 }
 function resetTestToday() {
   testGuard_();

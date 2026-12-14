@@ -1,8 +1,12 @@
 /**
  * 바디오프짐 회원 앱(블랙 앤 옐로우 화면)용 서버 코드
  * Code.gs 의 capi() 가 두 곳에서 불러요.
- *   ① op:'view' 응답에 memberExtra_() 결과를 더해요 (회원 유형 · 기능평가 · 심폐지구력 기록 · 통증 앞/뒤 부위)
- *   ② op:'cond' (컨디션·메모·통증을 한 번에 저장) → condSave_()
+ *   ① op:'view' 응답에 memberExtra_() 결과를 더해요 (회원 유형 · 기능평가 · 심폐지구력 기록 · 통증 앞/뒤 부위 · 메모와 코치님 답장 · 행운쪽지 본 날)
+ *   ② MA_OPS_ 에 있는 요청 → memberOp_()
+ *      cond     컨디션·메모·통증을 한 번에 저장
+ *      mread    코치님 답장 한 건을 읽었다고 저장 (회원별·답장별)
+ *      mfortune 오늘 행운쪽지를 자동으로 보여줬다고 저장 (회원별, 하루 한 번)
+ * 읽음·행운쪽지 기록은 'memberstate' 탭에 회원 한 줄씩 저장해요 (코치 화면은 이 탭을 읽거나 쓰지 않아요).
  * 회원 본인 것만 읽고 써요. 회원은 로그인 정보(token)로만 확인되고, 다른 회원의 아이디를 보낼 방법이 없어요.
  * Calc.gs(bogCalc_)가 같은 프로젝트에 있어야 해요.
  */
@@ -16,9 +20,14 @@ const MA_ISO_ = /^\d{4}-\d{2}-\d{2}$/;
 function memberType_(c) { return (c && (c.type === '웰니스러버' || c.type === '일반')) ? 'general' : 'athlete'; }
 
 function memberExtra_(c, today) {
-  const out = { type: memberType_(c), assess: null, cardio: null, painDetail: {} };
+  const out = { type: memberType_(c), assess: null, cardio: null, painDetail: {}, memos: [], fortuneSeen: false };
   try { out.assess = assessOf_(c, today); } catch (e) { out.assess = null; }
   try { out.cardio = cardioOf_(c); } catch (e) { out.cardio = null; }
+  try {
+    const st = mstateGet_(c._id);
+    out.fortuneSeen = st.fortune === today;
+    out.memos = memosOf_(c._id, today, st.reads || {});
+  } catch (e) { out.memos = []; out.fortuneSeen = false; }
   try {
     const p = rowById_('selfpain', c._id + '_' + today);
     (p && p.items || []).forEach(function (x) { if (x && x.d) out.painDetail[String(x.r)] = String(x.d); });
@@ -106,4 +115,80 @@ function condSave_(c, req, today) {
   }
   ops.push({ op: 'put', col: 'selfpain', id: id, data: { clientId: c._id, date: date, none: req.none === true, items: items, seen: false, by: 'client', at: now } });
   return batch_(ops);
+}
+
+/* ───────── 메모와 코치님 답장 · 읽음 · 행운쪽지 ───────── */
+const MA_OPS_ = { cond: true, mread: true, mfortune: true };
+const MA_MEMO_DAYS_ = 180;     // 답장 탭에 보이는 기간(일)
+const MA_MEMO_MAX_ = 60;       // 답장 탭에 보내는 최대 개수
+const MA_UNREAD_DAYS_ = 30;    // 이 기간 안의 답장만 '새 답장' 알림 대상 (오래된 답장은 목록에만 보여요)
+const MA_STATE_ = 'memberstate';
+
+function memberOp_(c, req, today) {
+  if (req.op === 'cond') return condSave_(c, req, today);
+  if (req.op === 'mread') return markReplyRead_(c, req, today);
+  if (req.op === 'mfortune') return markFortune_(c, today);
+  throw new Error('BAD_OP');
+}
+
+// 답장 내용과 보낸 시각으로 만든 짧은 표시. 코치가 답장을 고치면 값이 바뀌어서 다시 '새 답장'이 돼요
+function replyKey_(m) {
+  const s = String(m.reply || '') + '|' + String(m.replyAt || '');
+  var h = 5381;
+  for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(36) + '.' + s.length.toString(36);
+}
+
+// 회원이 컨디션과 함께 보낸 메모(최신순)와 코치님 답장. 본인 것만
+function memosOf_(cid, today, reads) {
+  const from = addDays_(today, -MA_MEMO_DAYS_), unreadFrom = addDays_(today, -MA_UNREAD_DAYS_);
+  return crow_('msgs').filter(function (m) { return m.clientId === cid && MA_ISO_.test(String(m.date || '')) && m.date >= from && m.date <= today && String(m.text || '').trim(); })
+    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, MA_MEMO_MAX_)
+    .map(function (m) {
+      const o = { date: String(m.date), text: String(m.text).slice(0, 1000) };
+      if (m.reply) {
+        o.reply = String(m.reply).slice(0, 2000); o.at = String(m.replyAt || ''); o.key = replyKey_(m);
+        o.unread = m.date >= unreadFrom && reads[o.date] !== o.key;
+      }
+      return o;
+    });
+}
+
+function mstateGet_(cid) {
+  const sh = sheet_(MA_STATE_), last = sh.getLastRow();
+  var st = {};
+  if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) {
+    if (String(r[0]) === cid) { try { st = JSON.parse(String(r[1])) || {}; } catch (e) { st = {}; } }
+  });
+  if (!st.reads || typeof st.reads !== 'object') st.reads = {};
+  return st;
+}
+function mstatePut_(cid, today, fn) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const st = mstateGet_(cid);
+    fn(st);
+    const keep = addDays_(today, -MA_MEMO_DAYS_ - 30), r = {};   // 오래된 읽음 기록은 정리해요
+    Object.keys(st.reads).forEach(function (d) { if (MA_ISO_.test(d) && d >= keep) r[d] = String(st.reads[d]).slice(0, 40); });
+    st.reads = r; st.updatedAt = new Date().toISOString();
+    applyOps_(MA_STATE_, [{ op: 'put', id: cid, data: st }]);
+  } finally { lock.releaseLock(); }
+}
+
+// 답장 한 건 읽음: 지금 서버에 있는 답장과 같은 것을 읽었을 때만 저장해요 (그 사이 코치가 고쳤으면 stale)
+function markReplyRead_(c, req, today) {
+  const date = String(req.date || ''), key = String(req.key || '');
+  if (!MA_ISO_.test(date) || !key || key.length > 40) throw new Error('BAD_VALUE');
+  const m = rowById_('msgs', c._id + '_' + date);
+  if (!m || m.clientId !== c._id || !m.reply) throw new Error('NO_REPLY');
+  const cur = replyKey_(m);
+  if (cur !== key) return { ok: true, stale: true, key: cur };
+  mstatePut_(c._id, today, function (st) { st.reads[date] = key; });
+  return { ok: true, date: date, key: key };
+}
+
+// 오늘 행운쪽지를 자동으로 보여줬어요 (같은 날 다른 기기에서 다시 자동으로 뜨지 않아요)
+function markFortune_(c, today) {
+  mstatePut_(c._id, today, function (st) { st.fortune = today; });
+  return { ok: true, date: today };
 }

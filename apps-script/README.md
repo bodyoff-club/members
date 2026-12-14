@@ -5,8 +5,10 @@
 | 파일 | 넣는 곳 | 하는 일 |
 | --- | --- | --- |
 | `Calc.gs` | 테스트·운영 모두 | 코치 앱의 기능평가·심폐 계산(`// ==CALC==` 부분)을 서버에서 똑같이 계산 |
-| `MemberApp.gs` | 테스트·운영 모두 | 회원 유형·기능평가(발행한 리포트만)·심폐 기록(공개한 결과까지)·컨디션 한 번에 저장(`op:'cond'`) |
+| `MemberApp.gs` | 테스트·운영 모두 | 회원 유형·기능평가(발행한 리포트만)·심폐 기록(공개한 결과까지)·컨디션 한 번에 저장(`op:'cond'`)·메모와 코치님 답장 목록·답장별 읽음(`op:'mread'`)·오늘 행운쪽지 본 날(`op:'mfortune'`) |
 | `TestSeed.gs` | **테스트만** | 가상 테스트 회원 2명과 기록 만들기. 시트 이름이 `[테스트]`로 시작할 때만 동작 |
+
+**새 시트 탭 `memberstate`** (처음 쓸 때 저절로 생겨요): 회원 한 줄(id = 회원 ID)에 `{ fortune: 자동으로 행운쪽지를 보여준 날, reads: { 메모 날짜: 읽은 답장 표시 } }`. 코치 화면은 이 탭을 읽거나 쓰지 않고, 기존 탭은 그대로예요. 답장 표시는 답장 내용+보낸 시각으로 만들어서 코치가 답장을 고치면 다시 '새 답장'이 돼요. 최근 30일 안의 답장만 새 답장 알림 대상이에요.
 
 ## 운영 Code.gs 에 고칠 곳 (2곳, 3줄)
 
@@ -23,7 +25,7 @@
 +      }, memberExtra_(c, today));   // 회원 앱 새 화면용 (MemberApp.gs)
      }
 @@ capi() 맨 끝 throw new Error('BAD_OP') 바로 위
-+    if (req.op === 'cond') return condSave_(c, req, today);   // 회원 앱 새 화면: 컨디션·메모·통증 한 번에 (MemberApp.gs)
++    if (typeof MA_OPS_ !== 'undefined' && MA_OPS_[req.op]) return memberOp_(c, req, today);   // 회원 앱 새 화면: 컨디션 저장·답장 읽음·행운쪽지 (MemberApp.gs)
      throw new Error('BAD_OP');
 ```
 
@@ -35,17 +37,27 @@
 4. 함수 선택 `setup` → 실행 → 권한 승인. 이어서 `seedTest` 실행 → 실행 로그에 테스트 회원번호·비밀번호가 나와요.
 5. 배포 → 새 배포 → 유형 웹 앱 → 실행: 나 / 액세스: 모든 사용자 → 배포 → 웹 앱 URL(…/exec)을 `preview/config.js` 에 넣어요. 검수 주소: https://bodyoff-club.github.io/members/preview/ (운영 화면·로그인 정보와 분리, 전용 서비스워커)
 
-미제출 알림을 다시 보고 싶으면 `resetTestToday` 를 실행해요(테스트 회원의 오늘 컨디션만 지워요).
+테스트용 함수 (Apps Script 편집기에서 함수 고르고 실행):
+- `resetTestToday`: 테스트 회원의 오늘 컨디션·통증·메모만 지워요 (미제출 알림 다시 보기)
+- `testReply`: T9001 의 가장 최근 메모에 코치 답장을 쓰거나 고쳐요 (새 답장 알림 다시 보기)
+- `resetTestState`: 테스트 회원의 답장 읽음·행운쪽지 기록을 지워요 (첫 접속 행운쪽지 팝업 다시 보기)
+
+### 테스트 서버 고치기 (이미 만든 테스트 프로젝트를 새 코드로)
+1. `MemberApp`, `TestSeed` 파일 내용을 이 폴더의 새 내용으로 모두 바꿔 붙여넣고 저장
+2. `Code.gs` 에서 `if (req.op === 'cond') return condSave_(c, req, today);` 줄을 위 diff 의 `MA_OPS_` 줄로 바꾸고 저장
+3. `seedTest` 실행 (테스트 회원·메모·답장을 새로 만들어요. 비밀번호도 새로 나와요)
+4. 배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포 (주소는 그대로)
 
 ## 운영 반영 (검수 승인 뒤)
 
 1. 운영 Apps Script 프로젝트에 `Calc.gs`, `MemberApp.gs` 추가 + Code.gs 위 2곳 수정 → 저장
 2. 배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포 (주소는 그대로)
 3. 주소 뒤 `?ping=1` 로 서버 정상 확인
-4. GitHub PR 병합 (루트 index.html · sw.js 교체). 검수가 끝나면 `preview/` 폴더는 지워요
+4. GitHub PR 병합 (루트 index.html · sw.js 버전 올림 · manifest.webmanifest 의 theme_color·background_color 를 아이보리 #FCFBF8 로). 검수가 끝나면 `preview/` 폴더는 지워요
+5. 아이폰에서 예전에 홈 화면에 추가한 아이콘은 상단 색 설정을 추가할 때 저장해요. 상단이 여전히 어두우면 아이콘을 지우고 다시 추가해요
 
 ## 되돌리기
 
 - 화면: GitHub에서 이번 병합 커밋만 Revert → GitHub Pages 가 이전 화면으로 돌아가요 (sw.js 버전도 함께 돌아가 폰에 이전 화면이 다시 떠요)
 - 서버: 배포 관리 → 연필 → 버전을 작업 전 번호로 바꿔 배포. 서버 변경은 이전 화면과도 맞아서 그대로 둬도 돼요
-- 운영 시트·회원번호·비밀번호는 이 작업에서 바꾸지 않아요 (새 요청은 기존 checkins·msgs·selfpain 탭에 같은 형식으로 저장해요)
+- 운영 시트·회원번호·비밀번호는 이 작업에서 바꾸지 않아요 (컨디션은 기존 checkins·msgs·selfpain 탭에 같은 형식으로, 읽음·행운쪽지는 새 memberstate 탭에만 저장해요. memberstate 탭을 지워도 회원 기록은 그대로예요)
