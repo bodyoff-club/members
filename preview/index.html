@@ -819,6 +819,40 @@ dialog button, .review button { color: #242323; }
 .history-calendar-note { margin-top: 7px; color: #6a6256; text-align: center; font-size: 11px; }
 .history-journal { margin-top: 9px; }
 /* 수업 확인 (강사가 발행한 수업일지를 회원이 확인) */
+/* 수강권 (홈 요약 카드 · 상세) — TEAM 테스트 서버 tpasses */
+.pass-card { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 11px 14px; border: 1px solid #ece6d6; border-radius: 16px; background: #fffdf6; color: #211f19; text-align: left; box-shadow: 0 3px 10px rgba(79, 64, 28, .06); }
+.pass-card-main { flex: 1; min-width: 0; }
+.pass-card-name { display: block; color: #6b6352; font-size: 11.5px; font-weight: 650; }
+.pass-card-left { display: block; margin-top: 1px; font-size: 15px; font-weight: 760; white-space: nowrap; }
+.pass-card-left small { color: #6b6352; font-size: 12px; font-weight: 600; }
+.pass-card-end { display: block; margin-top: 1px; color: #6b6352; font-size: 11.5px; }
+.pass-card-go { flex: none; padding: 7px 10px; border-radius: 10px; background: #f4cc32; color: #282314; font-size: 12px; font-weight: 720; white-space: nowrap; }
+.pass-state { display: inline-block; margin-left: 5px; padding: 1px 7px; border-radius: 99px; background: #eef6ec; color: #2f6b35; font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+.pass-state.hold { background: #eef1fb; color: #3d5ea6; }
+.pass-state.end { background: #f1efea; color: #6b6352; }
+.pass-state.soon { background: #fff3cf; color: #7a5a00; }
+#passDialog { width: min(440px, calc(100% - 24px)); max-height: calc(100% - 40px); padding: 18px 16px 14px; background: #fcfbf8; color: #211f19; border-color: #ece6d6; }
+#passDialog h2 { font-size: 17px; }
+#passBody { max-height: 66vh; overflow: auto; margin-top: 8px; font-size: 13px; }
+#passBody h3 { margin: 14px 0 6px; font-size: 13.5px; }
+.pass-switch { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.pass-switch button { float: none; flex: none; min-height: 34px; margin: 0; padding: 0 11px; border: 1px solid #e7e1d2; border-radius: 99px; background: #fff; font-size: 12px; }
+.pass-switch button[aria-pressed="true"] { background: #fff1b9; border-color: #e4c565; font-weight: 700; }
+.pass-big { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+.pass-big div { padding: 10px 11px; border-radius: 12px; background: #fff; border: 1px solid #efe9db; }
+.pass-big small { display: block; color: #6b6352; font-size: 11.5px; }
+.pass-big b { font-size: 18px; white-space: nowrap; }
+.pass-rows { width: 100%; border-collapse: collapse; }
+.pass-rows th, .pass-rows td { padding: 6px 2px; border-bottom: 1px solid #f0ece2; text-align: left; font-size: 12.5px; vertical-align: top; }
+.pass-rows th { color: #6b6352; font-weight: 600; width: 38%; }
+.pass-rows td { text-align: right; font-weight: 600; }
+.pass-use { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pass-use th { position: sticky; top: 0; background: #fcfbf8; color: #6b6352; font-weight: 650; text-align: left; padding: 6px 3px; border-bottom: 1px solid #e7e1d2; }
+.pass-use td { padding: 7px 3px; border-bottom: 1px solid #f0ece2; vertical-align: top; }
+.pass-use td:last-child, .pass-use th:last-child { text-align: right; white-space: nowrap; }
+.pass-use .k-svc { color: #3d5ea6; } .pass-use .k-ns { color: #b24a35; } .pass-use .k-no { color: #8a8373; }
+.pass-note { margin: 8px 0 0; color: #6b6352; font-size: 11.5px; line-height: 1.5; }
+.pass-empty { color: #6b6352; }
 .lesson-wait { margin-bottom: 10px; }
 .lesson-wait h2 { font-size: 15px; }
 .lesson-wait-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; margin-top: 7px; padding: 9px 12px; border: 1px solid #efe6d0; border-radius: 12px; background: #fffaf0; color: #241f14; font-size: 13px; text-align: left; }
@@ -1518,6 +1552,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
           <p class="week-caption" id="weekCaption">이번 주</p>
           <div id="days" class="days"></div>
         </section>
+        <button type="button" class="pass-card" id="passCard" aria-haspopup="dialog" hidden></button>
       </div>
       <section id="summary" class="summary" aria-label="운동 세트 진행 상황">
         <p class="bibi-bubble" id="bibiBubble" hidden></p>
@@ -1901,6 +1936,11 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
 <dialog id="detail" aria-labelledby="detailTitle">
   <h2 id="detailTitle"></h2>
   <div id="detailBody"></div>
+  <form method="dialog"><button>닫기</button></form>
+</dialog>
+<dialog id="passDialog" aria-labelledby="passTitle">
+  <h2 id="passTitle">내 수강권</h2>
+  <div id="passBody"></div>
   <form method="dialog"><button>닫기</button></form>
 </dialog>
 <div id="toast" hidden role="status"></div>
@@ -2557,6 +2597,70 @@ function journalByDate() {
   for (const l of lessonsList()) if (!m.has(l.date)) m.set(l.date, { date: l.date, exercise: '', sets: '', minutes: null, rpe: null, pain: null, painMemo: '', coach: '', lessonOnly: true });
   return m;
 }
+/* ───────── 수강권 (TEAM 테스트 서버 tpasses) ─────────
+   홈: 주간 달력 아래 요약 카드(현재 수강권 하나) · 상세보기: 결제일·기간·횟수·홀딩·이용내역.
+   잔여 횟수 = 지금 실제 남은 횟수(left). 수업일지의 '수업 후 남은 횟수'(leftAfter)와 따로 보여줘요.
+   결제금액·결제수단은 서버가 보내지 않아요. 서버에 없는 요청(BAD_OP)이면 카드를 숨겨요. */
+let PASSES = null, PASS_CUR = null, passSel = '';
+async function loadPasses() {
+  try { const r = await capi({ op: 'tpasses' }); PASSES = Array.isArray(r.passes) ? r.passes : []; PASS_CUR = r.current == null ? null : String(r.current); }
+  catch (e) { if (e.message === 'BAD_OP') { PASSES = null; PASS_CUR = null; } else return; }
+  renderPassCard(); if ($('passDialog').open) renderPassBody();
+  if (S && LESSONS && LESSONS.length) renderHistory();   // 수업 카드의 '지금 남은 횟수'
+}
+const passEnded = st => ['만료', '소진', '중단', '환불'].includes(st);
+const passStateCls = st => st === '홀딩 중' ? 'hold' : passEnded(st) ? 'end' : st === '예정' ? 'soon' : '';
+const passKor = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? String(d).slice(0, 4) + '. ' + Number(String(d).slice(5, 7)) + '. ' + Number(String(d).slice(8, 10)) + '.' : (d ? String(d) : '–');
+const passN = v => v == null || v === '' || isNaN(Number(v)) ? null : Number(v);
+function passLeftTxt(p) {
+  const l = passN(p.left), ls = passN(p.leftService);
+  return (l == null ? '–' : l + '회') + (ls ? ' <small>+ 서비스 ' + ls + '회</small>' : '');
+}
+function renderPassCard() {
+  const c = $('passCard'), p = PASSES && PASS_CUR != null ? PASSES.find(x => String(x.id) === PASS_CUR) : null;
+  if (!p) { c.hidden = true; c.innerHTML = ''; return; }
+  const st = String(p.state || ''), cls = passStateCls(st);
+  c.hidden = false;
+  c.setAttribute('aria-label', '수강권 ' + (p.name || '') + ', 남은 횟수 ' + (passN(p.left) == null ? '모름' : p.left + '회') + (passN(p.leftService) ? ', 서비스 ' + p.leftService + '회' : '') + ', 만료일 ' + passKor(p.end) + '. 상세보기');
+  c.innerHTML = '<span class="pass-card-main" aria-hidden="true"><span class="pass-card-name">' + esc(p.name || '수강권') + (st ? '<span class="pass-state ' + cls + '">' + esc(st) + '</span>' : '') + '</span>' +
+    '<span class="pass-card-left">' + (passEnded(st) ? '종료된 수강권이에요' : '남은 횟수 ' + passLeftTxt(p)) + '</span>' +
+    '<span class="pass-card-end">' + (passEnded(st) ? (p.endedAt ? passKor(p.endedAt) + ' 종료' : '만료일 ' + passKor(p.end)) : '만료일 ' + passKor(p.end)) + '</span></span>' +
+    '<span class="pass-card-go" aria-hidden="true">상세보기 ›</span>';
+}
+function passUseKind(u) {
+  const k = String(u.kind || ''), ns = /노쇼|취소/.test(k), svc = /서비스/.test(k) || u.from === '서비스';
+  return '<span class="' + (ns ? 'k-ns' : svc ? 'k-svc' : '') + '">' + esc(k || '수업') + '</span>';
+}
+function renderPassBody() {
+  const list = PASSES || [];
+  if (!list.length) { $('passBody').innerHTML = '<p class="pass-empty">등록된 수강권이 없어요. 코치님께 문의해 주세요.</p>'; return; }
+  if (!passSel || !list.some(x => String(x.id) === passSel)) passSel = PASS_CUR != null && list.some(x => String(x.id) === PASS_CUR) ? PASS_CUR : String(list[0].id);
+  const p = list.find(x => String(x.id) === passSel), st = String(p.state || '');
+  const sw = list.length > 1 ? '<div class="pass-switch" role="group" aria-label="수강권 고르기">' + list.map(x => '<button type="button" data-pass-sel="' + esc(x.id) + '" aria-pressed="' + (String(x.id) === passSel) + '">' + esc(x.name || '수강권') + ' · ' + esc(x.state || '') + '</button>').join('') + '</div>' : '';
+  const total = passN(p.total), svc = passN(p.service), used = passN(p.used), usedS = passN(p.usedService);
+  const holds = Array.isArray(p.holds) ? p.holds : [], usage = Array.isArray(p.usage) ? p.usage.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))) : [];
+  const rows = [
+    ['상태', esc(st || '–')],
+    ['결제일', passKor(p.payDate)],
+    ['이용기간', passKor(p.start) + ' ~ ' + passKor(p.end)],
+    ['총 등록 횟수', total == null ? '–' : total + '회'],
+    ['서비스 횟수', svc == null ? '–' : svc + '회'],
+    ['사용 횟수', (used == null ? '–' : '유료 ' + used + '회') + (usedS ? ' · 서비스 ' + usedS + '회' : '')],
+    ['지금 남은 횟수', passLeftTxt(p)],
+    ['홀딩', holds.length ? holds.map(h => passKor(h.from) + ' ~ ' + passKor(h.to) + '<br><small>' + [h.state, h.reason].filter(Boolean).map(esc).join(' · ') + '</small>').join('<br>') : '없음']
+  ];
+  if (passEnded(st)) rows.push(['종료', (p.endedAt ? passKor(p.endedAt) + ' · ' : '') + esc(p.endReason || st)]);
+  $('passTitle').textContent = '내 수강권';
+  $('passBody').innerHTML = sw +
+    '<div class="pass-big"><div><small>지금 남은 횟수</small><b>' + passLeftTxt(p) + '</b></div><div><small>만료일</small><b>' + passKor(p.end) + '</b></div></div>' +
+    '<h3>' + esc(p.name || '수강권') + '</h3><table class="pass-rows"><tbody>' + rows.map(r => '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>' +
+    '<h3>날짜별 이용내역 <small>(' + usage.length + '건)</small></h3>' +
+    (usage.length ? '<table class="pass-use"><thead><tr><th scope="col">날짜</th><th scope="col">수업</th><th scope="col">차감</th><th scope="col">수업 후 잔여</th></tr></thead><tbody>' +
+      usage.map(u => '<tr><td>' + korDate(String(u.date)) + '</td><td>' + passUseKind(u) + '</td><td>' + (u.debit ? esc(u.from || '유료') + ' 1회' : '<span class="k-no">차감 없음</span>') + '</td><td>' + (passN(u.leftAfter) == null ? '–' : u.leftAfter + '회') + '</td></tr>').join('') + '</tbody></table>' : '<p class="pass-empty">아직 이용내역이 없어요.</p>') +
+    '<p class="pass-note">‘수업 후 잔여’는 그 수업을 마친 직후 남은 횟수(유료+서비스)예요. 지금 남은 횟수는 위 카드에서 확인해 주세요. 수강권 내용은 코치님이 바꾸면 바로 반영돼요.</p>';
+}
+$('passCard').addEventListener('click', () => { passSel = ''; renderPassBody(); $('passDialog').showModal(); loadPasses(); });
+$('passBody').addEventListener('click', e => { const b = e.target.closest('[data-pass-sel]'); if (!b) return; passSel = b.dataset.passSel; renderPassBody(); });
 async function loadLessons() {
   try { const r = await capi({ op: 'tlessons' }); LESSONS = Array.isArray(r.lessons) ? r.lessons : []; if (Array.isArray(r.qcats) && r.qcats.length) LESSON_QCATS = r.qcats.map(String); }
   catch (e) { if (e.message === 'BAD_OP') LESSONS = null; else return; }   // 인터넷 문제면 이전 목록을 그대로 둬요
@@ -2573,7 +2677,9 @@ function lessonCard(l) {
   const cfCls = cf === '확인 완료' ? 'ok' : cf === '재확인 필요' ? 're' : 'wait', iqCls = iq === '답변 완료' ? 'done' : 'ask';
   const debit = l.debit ? (l.noShow ? '당일 취소(노쇼)로 ' : '') + (l.debitFrom || '유료') + ' 1회 차감' : '차감 없음';
   const rows = [['날짜', korDate(l.date)], ['담당 강사', l.coach || '–'], ['수업 유형', l.kind || '–'], ['시간', l.mins == null || l.noShow ? '–' : l.mins + '분'],
-    ['수업 내용', [l.ex, l.sets].filter(Boolean).join(' · ') || (l.noShow ? '수업 없음 (당일 취소·노쇼)' : '–'), 1], ['차감 내역', debit], ['수업 후 남은 횟수', l.leftAfter == null ? '–' : l.leftAfter + '회']];
+    ['수업 내용', [l.ex, l.sets].filter(Boolean).join(' · ') || (l.noShow ? '수업 없음 (당일 취소·노쇼)' : '–'), 1], ['차감 내역', debit], ['이 수업 직후 남은 횟수', l.leftAfter == null ? '–' : l.leftAfter + '회']];
+  const lp = (PASSES || []).find(x => Array.isArray(x.usage) && x.usage.some(u => String(u.lessonId) === String(l.lessonId)));
+  if (lp && passN(lp.left) != null) rows.push(['지금 남은 횟수', lp.left + '회' + (passN(lp.leftService) ? ' (+ 서비스 ' + lp.leftService + '회)' : '')]);
   const chg = Array.isArray(l.changes) ? l.changes : [];
   const fmtV = (f, v) => f === 'debitFrom' && (v == null || v === '') ? '미차감' : v == null || v === '' ? '없음' : f === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? korDate(String(v)) : f === 'debit' ? (/^0\s*회?$/.test(String(v).trim()) ? '차감 없음' : String(v).trim() + (/회$/.test(String(v).trim()) ? '' : '회') + ' 차감') : f === 'debitFrom' && !v ? '미차감' : String(v);
   let note;
@@ -2907,7 +3013,7 @@ async function load(first) {
     const mk = String((r.member && r.member.no) || ls.get(NKEY) || TOKEN.slice(-12)) + '|' + r.today, pf = ls.get(FKEY + 'p'), po = ls.get(FKEY + 'op');
     if (po === mk && !r.fortuneOpened) { r.fortuneOpened = r.fortuneSeen = true; capi({ op: 'mfortune', open: true }).then(() => ls.del(FKEY + 'op'), () => {}); }
     else if (pf === mk && !r.fortuneSeen) { r.fortuneSeen = true; capi({ op: 'mfortune' }).then(() => ls.del(FKEY + 'p'), () => {}); }
-    applyView(r, first); cacheSave(); loading = false; renderAll(); loadLessons(); pushSync(); scheduleMidnight();
+    applyView(r, first); cacheSave(); loading = false; renderAll(); loadLessons(); loadPasses(); pushSync(); scheduleMidnight();
     if (first) { speakAsBibi('안녕하세요, 비비예요!'); scheduleBibiMessage(); }
     maybeAutoFortune(); flushReads();
   } catch (e) {
@@ -2923,7 +3029,7 @@ function scheduleMidnight() {   // 한국 시간 자정이 지나면 그날 기�
   const now = Date.now(), next = Date.parse(addDays(kstToday(), 1) + 'T00:00:00+09:00');
   midnightT = setTimeout(() => { if (TOKEN) load(false); }, Math.max(1000, next - now + 1500));
 }
-function resetState() { LESSONS = null; lessonAsking.clear(); lessonBusy = ''; clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
+function resetState() { LESSONS = null; PASSES = null; PASS_CUR = null; passSel = ''; if ($('passDialog').open) $('passDialog').close(); renderPassCard(); lessonAsking.clear(); lessonBusy = ''; clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
 function endSession(msg) { pushLeave(TOKEN); TOKEN = ''; ls.del(SKEY); ls.del(CKEY); ls.del(FKEY + 'p'); ls.del(FKEY + 'op'); resetState(); showLogin(msg || ''); }
 function showScreen(which) {
   $('loginScreen').hidden = which !== 'login'; $('app').hidden = which !== 'app'; $('bootScreen').hidden = which !== 'boot' && which !== 'error';
