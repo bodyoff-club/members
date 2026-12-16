@@ -1,7 +1,8 @@
 /**
  * 바디오프짐 회원 앱(블랙 앤 옐로우 화면)용 서버 코드
  * Code.gs 의 capi() 가 두 곳에서 불러요.
- *   ① op:'view' 응답에 memberExtra_() 결과를 더해요 (회원 유형 · 기능평가 · 심폐지구력 기록과 공개 결과의 최신 비교 문구 · 통증 앞/뒤 부위 · 메모와 코치님 답장 · 행운쪽지 본 날)
+ *   ① op:'view' 응답에 memberExtra_() 결과를 더해요 (회원 유형 · 발행된 기능검사 · 심폐지구력 기록 · 통증 앞/뒤 부위 · 메모와 코치님 답장 · 행운쪽지 본 날)
+ * 기능검사 발행(apub 탭)과 결과 리포트 발행(reports 탭)은 서로 따로예요. 회원에게는 각각 발행된 것만 보내요.
  *   ② MA_OPS_ 에 있는 요청 → memberOp_()
  *      cond     컨디션·메모·통증을 한 번에 저장
  *      mread    코치님 답장 한 건을 읽었다고 저장 (회원별·답장별)
@@ -9,13 +10,19 @@
  * 읽음·행운쪽지 기록은 'memberstate' 탭에 회원 한 줄씩 저장해요 (코치 화면은 이 탭을 읽거나 쓰지 않아요).
  * 회원 본인 것만 읽고 써요. 회원은 로그인 정보(token)로만 확인되고, 다른 회원의 아이디를 보낼 방법이 없어요.
  * Calc.gs(bogCalc_)가 같은 프로젝트에 있어야 해요.
+ * 버전: 이 파일을 바꾸면 MA_VERSION_ 을 올리고 apps-script/VERSIONS.md 에 적어 주세요. 회원앱(CLUB)·강사앱(TEAM) 서버가 같은 최종본을 써요.
  */
 
 // 코치 앱의 영역 이름·순서와 같아요 (coach index.html 의 WLAX · ATAX)
 const MA_AX_GENERAL_ = ['하체 가동성', '발목 가동성', '한발 지지력', '좌우 균형', '반사적 코어', '몸통 안정성', '상체 근력', '어깨 가동성', '한 발 균형', '체간 지구력', '심폐지구력'];
 const MA_AX_ATHLETE_ = ['발목 가동성', '고관절 가동성', '어깨 가동성', '스쿼트·정렬', '착지 조절', '동적 균형', '코어 지구력', '코어 파워', '종아리 지구력', '점프력', '한 발 순발력', '측방 민첩성', '상체 순발력', '악력', '상체 안정성', '심폐지구력', '좌우 균형'];
+const MA_VERSION_ = 'memberapp-2026-12-16.1';   // PR 11(발행 분리) + PR 10(임시 기준 영역 제외·심폐 비교 문구 최신 계산)
+/** 직접 실행용: 이 프로젝트에 들어 있는 Calc.gs·MemberApp.gs 버전을 실행 로그에 보여줘요 (아무것도 바꾸지 않아요) */
+function serverFileVersions() {
+  Logger.log('Calc.gs: ' + (typeof BOG_CALC_VERSION_ !== 'undefined' ? BOG_CALC_VERSION_ : '버전 표시 없음(2026-12-16 이전 파일)') + ' · MemberApp.gs: ' + MA_VERSION_);
+}
 // 코치 앱이 '임시 기준'으로 두고 고객 리포트 '한눈에 보기'에서 빼는 영역 (coach index.html 의 isTempAx: WLAX·ATAX 4번째 값이 1이고, 선수의 JUDGED_TMP 는 제외)
-// 회원 앱 기능평가 그래프에서도 똑같이 빼요. 코치 앱에서 이 목록이 바뀌면 여기도 같이 바꿔 주세요.
+// 회원 앱 기능검사 그래프에서도 똑같이 빼요. 코치 앱에서 이 목록이 바뀌면 여기도 같이 바꿔 주세요.
 const MA_TMP_GENERAL_ = ['한 발 균형', '체간 지구력', '심폐지구력'];
 const MA_TMP_ATHLETE_ = ['고관절 가동성', '어깨 가동성', '코어 지구력', '코어 파워', '악력', '심폐지구력'];
 const MA_ISO_ = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,6 +32,7 @@ function memberType_(c) { return (c && (c.type === '웰니스러버' || c.type =
 
 function memberExtra_(c, today) {
   const out = { type: memberType_(c), assess: null, cardio: null, painDetail: {}, memos: [], fortuneSeen: false, fortuneOpened: false };
+  try { apubMigrateOnce_(); } catch (e) { /* 다음 요청 때 다시 해요 */ }
   try { out.assess = assessOf_(c, today); } catch (e) { out.assess = null; }
   try { out.cardio = cardioOf_(c); } catch (e) { out.cardio = null; }
   try { const rs = resultNow_(c); if (rs !== undefined) out.result = rs; } catch (e) { /* 저장된 공개본(result)을 그대로 써요 */ }
@@ -48,12 +56,60 @@ function maByDate_(rows) {
   return Object.keys(m).sort().map(function (d) { return m[d]; });
 }
 
-/* 기능평가: 코치가 회원 앱에 리포트로 발행한 검사만 보여줘요 (발행 취소하면 바로 빠져요).
-   1회 = 첫 검사, 2회 = 첫 검사·최신, 3회 이상 = 첫 검사·직전·최신 */
+/* ───────── 기능검사 발행 (apub 탭) ─────────
+   코치가 "기능검사 발행"을 누르면 그 순간의 검사 내용을 apub 탭에 복사해 둬요 (id = 검사 id).
+   { clientId, date, snap: 검사 입력값 사본(코치 의견 제외), at: 발행 시각 }
+   - 회원은 이 발행본만 봐요. 검사를 고쳐 저장만 하면 회원 화면은 그대로이고, 다시 발행해야 바뀌어요.
+   - 발행 취소 = 이 줄을 지워요. 결과 리포트(reports 탭)와는 서로 영향을 주지 않아요. */
+const MA_APUB_ = 'apub';
+const MA_APUB_DROP_ = ['_id', 'owner', 'coachOpinion', 'coachHome', 'coachNext'];   // 발행본에 넣지 않는 칸 (코치 의견은 리포트로만 공개)
+function apubSnap_(a) {
+  const o = {};
+  Object.keys(a || {}).forEach(function (k) { if (MA_APUB_DROP_.indexOf(k) < 0) o[k] = a[k]; });
+  return o;
+}
+
+/* 업데이트 호환: 이 코드 전에는 "리포트를 발행한 검사"가 회원 앱 기능평가에 보였어요.
+   그 검사들이 사라지지 않도록, 처음 한 번만 리포트가 발행된 검사를 기능검사 발행본으로 옮겨요.
+   리포트가 없는(미발행) 검사는 옮기지 않아요. 이미 발행본이 있으면 건드리지 않아요. 기존 탭은 바꾸거나 지우지 않아요. */
+const MA_APUB_MIG_ = 'APUB_MIG_V1';
+function apubMigrateOnce_() {
+  if (props_()[MA_APUB_MIG_]) return 0;
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const sp = PropertiesService.getScriptProperties();
+    if (sp.getProperty(MA_APUB_MIG_)) return 0;
+    const n = apubMigrate_();
+    sp.setProperty(MA_APUB_MIG_, new Date().toISOString() + ' · ' + n + '건');
+    if (PROPS_) PROPS_[MA_APUB_MIG_] = '1';
+    return n;
+  } finally { lock.releaseLock(); }
+}
+function apubMigrate_() {
+  const as = {}; rows_('assessments').forEach(function (a) { as[a._id] = a; });
+  const have = {}; rows_(MA_APUB_).forEach(function (p) { have[p._id] = true; });
+  const ops = [];
+  rows_('reports').forEach(function (r) {
+    const a = as[r._id];
+    if (!a || a.clientId !== r.clientId || have[a._id]) return;
+    have[a._id] = true;
+    ops.push({ op: 'put', id: a._id, data: { clientId: a.clientId, date: String(a.date || ''), snap: apubSnap_(a), at: String(r.at || new Date().toISOString()), from: 'report' } });
+  });
+  if (ops.length) { applyOps_(MA_APUB_, ops); bumpCols_([MA_APUB_]); }
+  return ops.length;
+}
+/** 직접 실행용: 예전 공개 기록 옮기기 결과를 확인해요 (이미 했으면 다시 하지 않아요) */
+function migrateAssessPublish() {
+  const n = apubMigrateOnce_();
+  Logger.log('기능검사 발행 분리: ' + (PropertiesService.getScriptProperties().getProperty(MA_APUB_MIG_) || '') + (n ? ' (이번에 ' + n + '건 옮김)' : ' (이미 완료)'));
+}
+
+/* 기능검사: 코치가 발행한 검사만 보여줘요 (결과 리포트 발행 여부와 상관없어요. 발행 취소하면 바로 빠져요).
+   발행본끼리만 비교해요. 1회 = 첫 검사, 2회 = 첫 검사·최신, 3회 이상 = 첫 검사·직전·최신 */
 function assessOf_(c, today) {
-  const pub = {};
-  crow_('reports').forEach(function (r) { if (r.clientId === c._id) pub[r._id] = true; });
-  const rows = maByDate_(crow_('assessments').filter(function (a) { return a.clientId === c._id && pub[a._id] && MA_ISO_.test(String(a.date || '')) && a.date <= today; }));
+  const pubs = crow_(MA_APUB_).filter(function (p) { return p && p.clientId === c._id && p.snap && typeof p.snap === 'object' && MA_ISO_.test(String(p.date || '')) && p.date <= today; })
+    .map(function (p) { return Object.assign({}, p.snap, { clientId: c._id, date: String(p.date), updatedAt: String(p.at || '') }); });
+  const rows = maByDate_(pubs);
   const type = memberType_(c), tmp = type === 'general' ? MA_TMP_GENERAL_ : MA_TMP_ATHLETE_, C = bogCalc_();
   const axes = (type === 'general' ? MA_AX_GENERAL_ : MA_AX_ATHLETE_).filter(function (a) { return tmp.indexOf(a) < 0; });
   const scored = [];
@@ -88,10 +144,11 @@ function cardioOf_(c) {
   return out;
 }
 
-/* 공개한 심폐지구력 결과의 비교 문구를 지금 코치 화면 계산으로 다시 맞춰요.
-   공개본(results 탭)은 공개한 순간의 문구를 저장해 두어서, 그 뒤 코치 앱의 기준·문구가 바뀌면(예: '상위 93%' → '하위 7%', 심폐 나이 추가)
-   회원 화면만 예전 문구로 남아요. 같은 날짜·같은 검사의 기록이 공개 때와 같은 값(VO₂max)일 때만 다시 계산하고,
-   기록을 고친 뒤 다시 공개하지 않았으면 공개본을 그대로 보여줘요. 코치가 고른 공개 범위(또래 비교 포함 여부)는 그대로 지켜요.
+/* 공개한 심폐지구력 결과의 비교 문구(백분위·등급·막대 위치·심폐 나이)를 지금 코치 화면과 같은 계산으로 보여줘요. 화면에 보일 때만 계산하고, 시트는 바꾸지 않아요.
+   공개본(results 탭)은 공개한 순간의 문구를 저장해 두어서 예전 문구(예: '상위 93%')가 남아 있을 수 있어요.
+   - 계산식·평가 기준은 Calc.gs(코치 앱과 같은 것) 그대로예요. 새 기준을 만들지 않아요.
+   - 같은 날짜·같은 검사의 기록이 공개 때와 같은 값(VO₂max)일 때만 다시 계산해요. 기록을 고친 뒤 다시 공개하지 않았으면 공개본 그대로예요.
+   - 코치가 고른 공개 범위(또래 비교 포함 여부)는 그대로 지켜요. 결과 리포트(reports 탭)·기능검사 발행본(apub 탭)은 건드리지 않아요.
    돌려주는 값: 새 result / undefined(손대지 않음) */
 function resultNow_(c) {
   if (typeof resultOf_ !== 'function') return undefined;

@@ -5,6 +5,8 @@
  * 코치 화면과 같은 점수가 나오도록 고치지 말고, 코치 앱의 계산이 바뀌면 이 파일도 같은 부분으로 바꿔 주세요.
  * 다른 파일의 이름과 겹치지 않게 함수 하나(bogCalc_) 안에 넣어 두었어요.
  */
+// 버전: 이 파일을 바꾸면 날짜·번호를 올리고 apps-script/VERSIONS.md 에 적어 주세요. 회원앱(CLUB)·강사앱(TEAM) 서버가 같은 최종본을 써요.
+var BOG_CALC_VERSION_ = 'calc-2026-12-16.1';   // CALC 블록 = coach index.html 9818093 (심폐 점수 30대 기준) · 끝줄에 RUN_LV 내보내기
 var BOG_CALC_CACHE_ = null;
 function bogCalc_() {
   if (BOG_CALC_CACHE_) return BOG_CALC_CACHE_;
