@@ -1,5 +1,7 @@
 # 회원 앱 새 화면 — Apps Script 연결 안내
 
+> Calc.gs · MemberApp.gs 버전과 TEAM 공동 사용 규칙: [VERSIONS.md](VERSIONS.md)
+
 회원 앱 새 화면(블랙 앤 옐로우)이 쓰는 서버 코드예요. 운영 Code.gs(비밀번호 포함)는 이 저장소에 두지 않아요.
 
 | 파일 | 넣는 곳 | 하는 일 |

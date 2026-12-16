@@ -5,6 +5,8 @@
  * 코치 화면과 같은 점수가 나오도록 고치지 말고, 코치 앱의 계산이 바뀌면 이 파일도 같은 부분으로 바꿔 주세요.
  * 다른 파일의 이름과 겹치지 않게 함수 하나(bogCalc_) 안에 넣어 두었어요.
  */
+// 버전: 이 파일을 바꾸면 날짜·번호를 올리고 apps-script/VERSIONS.md 에 적어 주세요. 회원앱(CLUB)·강사앱(TEAM) 서버가 같은 최종본을 써요.
+var BOG_CALC_VERSION_ = 'calc-2026-12-16.1';   // CALC 블록 = coach index.html 9818093 (심폐 점수 30대 기준) · 끝줄에 RUN_LV 내보내기
 var BOG_CALC_CACHE_ = null;
 function bogCalc_() {
   if (BOG_CALC_CACHE_) return BOG_CALC_CACHE_;
@@ -490,7 +492,7 @@ function fromPct(v, p10, p50, p90) {
   return { p: normCdf(z), z, med: p50, p75: p50 + 0.6745 * su, sd: (sl + su) / 2 };
 }
 const lerp3 = (tab, age) => { const x = Math.min(17.5, Math.max(9.5, age)) - 9.5, i = Math.min(7, Math.floor(x)), f = x - i; return tab[i].map((v, j) => v + (tab[i + 1][j] - v) * f); };
-    return { calc: calc, P: DEFAULT_PARAMS, RUN_TESTS: RUN_TESTS, runRate: runRate, runFmtTime: runFmtTime };
+    return { calc: calc, P: DEFAULT_PARAMS, RUN_TESTS: RUN_TESTS, RUN_LV: RUN_LV, runRate: runRate, runFmtTime: runFmtTime };
   })();
   return BOG_CALC_CACHE_;
 }
