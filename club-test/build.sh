@@ -10,7 +10,7 @@ cp $R/preview/index.html public/index.html
 cp config.js public/preview/config.js
 # 서비스워커: 저장 안 하는 검수용 sw (운영 sw.js 는 넣지 않아요)
 cp $R/preview/sw.js public/preview/sw.js
-cp $R/icons/*.png public/icons/
+cp $R/icons/*.png $R/icons/*.webp public/icons/
 printf 'User-agent: *\nDisallow: /\n' > public/robots.txt
 grep -q 'AKfycbzuQECN1JVvw7aMY9fReqdgWkcRH0jmTljFcTsWYVOuq2FRAk7fAe8QMtggqS0wfAUr' public/preview/config.js
 ! grep -rq 'AKfycbz51HeuIP' public || { echo '운영 서버 주소가 들어 있어요. 중단'; exit 1; }
