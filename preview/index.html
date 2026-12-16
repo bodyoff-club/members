@@ -819,6 +819,19 @@ dialog button, .review button { color: #242323; }
 .lesson-state.wait { background: #ffe9a8; color: #6b4d00; }
 .lesson-state.ok { background: #e3f1e4; color: #24602c; }
 .lesson-state.ask { background: #e8eefa; color: #2f4f8a; }
+.lesson-state.re { background: #ffd9c2; color: #8a3a00; }
+.lesson-state.done { background: #eceae4; color: #4d473a; }
+.lesson-chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.lesson-changes { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: #8a4b00; }
+.lesson-q { margin-top: 8px; padding: 8px 9px; border-radius: 9px; background: #fff; border: 1px solid #ece5d4; font-size: 12.5px; line-height: 1.5; color: #3a3426; overflow-wrap: anywhere; }
+.lesson-q small { display: block; color: #7a6d50; font-size: 11px; }
+.lesson-q .lesson-a { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e5dcc6; }
+.lesson-cat { display: flex; gap: 6px; margin-top: 6px; }
+.lesson-cat label { flex: 1; position: relative; }
+.lesson-cat input { position: absolute; opacity: 0; }
+.lesson-cat span { display: block; padding: 8px; border: 1px solid #e0d8c4; border-radius: 10px; background: #fff; text-align: center; font-size: 13px; font-weight: 650; }
+.lesson-cat input:checked + span { background: #fff1b9; border-color: #e4c565; }
+.lesson-cat input:focus-visible + span { outline: 2px solid #3d5ea6; outline-offset: 2px; }
 .lesson-card dl { margin: 8px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .lesson-card dl div { display: grid; gap: 2px; padding: 6px 7px; border-radius: 8px; background: #f3eee2; overflow-wrap: anywhere; }
 .lesson-card dl div.wide { grid-column: 1 / -1; }
@@ -2043,7 +2056,7 @@ function renderAlert() {
   $('homeAlertBadge').hidden = !(need || un.length || lw.length);
   $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건'].filter(Boolean).join(', '));
   $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0;
-  $('homeAlertList').innerHTML = lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (l.changed ? '수업 내용이 바뀌었어요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (l.changed ? '바뀐 내용을 보고 다시 확인해 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
+  $('homeAlertList').innerHTML = lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
     (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '');
   const showReply = un.length > 0 && !$('homePanel').hidden && !$('fortune').open;
   $('replyBubble').hidden = !showReply;
@@ -2473,10 +2486,12 @@ window.addEventListener('popstate', () => { if (rv) closeRv(true); });
    강사가 수업일지를 회원앱에 발행하면 '확인 대기'로 보여요. [수업 내용 확인했어요]를 눌러야 확인 완료예요 (열어 보기만 해서는 확인이 아니에요).
    서버: {op:'tlessons'} 목록 · {op:'tlack', id, key} 확인 · {op:'tlask', id, key, text} 문의. 연 뒤 내용이 바뀌었으면 서버가 CHANGED 를 돌려줘서 다시 불러와요.
    이 요청을 모르는 서버(BAD_OP)면 수업 확인 화면을 숨겨요. 서명 이미지는 받지 않아요. */
-let LESSONS = null, lessonBusy = '';
-const lessonAsking = new Set(), lessonDraft = {};
+let LESSONS = null, lessonBusy = '', LESSON_QCATS = ['일반', '차감'];
+const lessonAsking = new Set(), lessonDraft = {}, lessonCat = {};
+// 수업 확인 상태(확인 대기 / 확인 완료 / 재확인 필요)와 문의 상태(없음 / 문의 접수 / 답변 완료)는 따로예요. 문의해도 확인 상태는 그대로예요.
+const lessonConfirm = l => l.confirm || (l.state === '확인 완료' ? '확인 완료' : l.changed ? '재확인 필요' : '확인 대기');
 const lessonsList = () => LESSONS || [];
-const waitingLessons = () => lessonsList().filter(l => l.state === '확인 대기');
+const waitingLessons = () => lessonsList().filter(l => lessonConfirm(l) !== '확인 완료');
 const lessonAt = v => { const t = v ? new Date(v) : null; if (!t || isNaN(t)) return ''; const k = new Date(t.getTime() + 9 * 3600e3); return (k.getUTCMonth() + 1) + '월 ' + k.getUTCDate() + '일 ' + String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0'); };   // 한국 시간
 function journalByDate() {
   const m = historyByDate();
@@ -2484,7 +2499,7 @@ function journalByDate() {
   return m;
 }
 async function loadLessons() {
-  try { const r = await capi({ op: 'tlessons' }); LESSONS = Array.isArray(r.lessons) ? r.lessons : []; }
+  try { const r = await capi({ op: 'tlessons' }); LESSONS = Array.isArray(r.lessons) ? r.lessons : []; if (Array.isArray(r.qcats) && r.qcats.length) LESSON_QCATS = r.qcats.map(String); }
   catch (e) { if (e.message === 'BAD_OP') LESSONS = null; else return; }   // 인터넷 문제면 이전 목록을 그대로 둬요
   renderLessonsAll();
 }
@@ -2492,24 +2507,40 @@ function renderLessonsAll() { if (!S) return; renderAlert(); renderHistory(); }
 function renderLessonWait() {
   const lw = waitingLessons();
   $('lessonWait').hidden = !lw.length;
-  $('lessonWaitList').innerHTML = lw.map(l => '<button type="button" class="lesson-wait-row" data-lesson-go="' + esc(l.lessonId) + '"><span><b>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</b><small>' + (l.changed ? '수업 내용이 바뀌어 다시 확인이 필요해요' : '확인 대기') + (l.coach ? ' · 담당 ' + esc(l.coach) : '') + '</small></span><span aria-hidden="true">›</span></button>').join('');
+  $('lessonWaitList').innerHTML = lw.map(l => '<button type="button" class="lesson-wait-row" data-lesson-go="' + esc(l.lessonId) + '"><span><b>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</b><small>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌어 다시 확인이 필요해요' : '확인 대기') + (l.coach ? ' · 담당 ' + esc(l.coach) : '') + '</small></span><span aria-hidden="true">›</span></button>').join('');
 }
 function lessonCard(l) {
-  const id = esc(l.lessonId), st = l.state || '확인 대기', cls = st === '확인 완료' ? 'ok' : st === '문의 접수' ? 'ask' : 'wait', busy = lessonBusy === l.lessonId;
+  const id = esc(l.lessonId), cf = lessonConfirm(l), iq = l.inquiry || (l.state === '문의 접수' ? '문의 접수' : '없음'), busy = lessonBusy === l.lessonId;
+  const cfCls = cf === '확인 완료' ? 'ok' : cf === '재확인 필요' ? 're' : 'wait', iqCls = iq === '답변 완료' ? 'done' : 'ask';
   const debit = l.debit ? (l.noShow ? '당일 취소(노쇼)로 ' : '') + (l.debitFrom || '유료') + ' 1회 차감' : '차감 없음';
   const rows = [['날짜', korDate(l.date)], ['담당 강사', l.coach || '–'], ['수업 유형', l.kind || '–'], ['시간', l.mins == null || l.noShow ? '–' : l.mins + '분'],
     ['수업 내용', [l.ex, l.sets].filter(Boolean).join(' · ') || (l.noShow ? '수업 없음 (당일 취소·노쇼)' : '–'), 1], ['차감 내역', debit], ['수업 후 남은 횟수', l.leftAfter == null ? '–' : l.leftAfter + '회']];
-  const note = st === '확인 완료' ? '<p class="lesson-note">' + esc(lessonAt(l.at)) + ' 확인 완료</p>'
-    : st === '문의 접수' ? '<p class="lesson-note">' + esc(lessonAt(l.at)) + ' 문의를 보냈어요. 코치님이 확인하고 있어요.' + (l.text ? '<br>보낸 내용 · ' + esc(l.text) : '') + '</p>'
-    : '<p class="lesson-note' + (l.changed ? ' warn' : '') + '">' + (l.changed ? '확인한 뒤 수업 내용이 바뀌었어요. 바뀐 내용을 보고 다시 확인해 주세요.' : (l.noShow ? '차감 내역이 맞으면' : '내용이 맞으면') + ' 아래 버튼을 눌러 주세요. 버튼을 눌러야 확인이 끝나요.') + '</p>';
-  const asking = lessonAsking.has(l.lessonId);
-  const ack = st !== '확인 완료' ? '<button type="button" class="condition-action" data-lesson-ack="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장하는 중…' : l.noShow ? '차감 내역 확인했어요' : '수업 내용 확인했어요') + '</button>' : '<span></span>';
+  const chg = Array.isArray(l.changes) ? l.changes : [];
+  const fmtV = (f, v) => v == null || v === '' ? '없음' : f === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? korDate(String(v)) : f === 'debit' ? (Number(v) ? Number(v) + '회 차감' : '차감 없음') : String(v);
+  let note;
+  if (cf === '확인 완료') {
+    const first = lessonAt(l.firstAt || l.confirmAt || l.at), last = lessonAt(l.confirmAt);
+    note = '<p class="lesson-note">' + (first ? esc(first) + ' 확인 완료' : '확인 완료') + (last && last !== first ? ' · 바뀐 내용 다시 확인 ' + esc(last) : '') + '</p>';
+  } else if (cf === '재확인 필요') {
+    note = '<p class="lesson-note warn">확인한 뒤 수업의 주요 정보가 바뀌었어요. 바뀐 내용을 보고 다시 확인해 주세요.' + (l.firstAt ? ' (처음 확인 ' + esc(lessonAt(l.firstAt)) + ')' : '') + '</p>' +
+      (chg.length ? '<ul class="lesson-changes">' + chg.map(c => '<li>' + esc(c.label || c.field) + ': ' + esc(fmtV(c.field, c.before)) + ' → ' + esc(fmtV(c.field, c.after)) + '</li>').join('') + '</ul>' : '');
+  } else note = '<p class="lesson-note">' + (l.noShow ? '차감 내역이 맞으면' : '내용이 맞으면') + ' 아래 버튼을 눌러 주세요. 버튼을 눌러야 확인이 끝나요.</p>';
+  const qs = (Array.isArray(l.inquiries) ? l.inquiries : []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  const qHtml = qs.map(q => '<div class="lesson-q"><small>' + (q.cat === '차감' ? '차감 문의' : '문의') + ' · ' + esc(lessonAt(q.at)) + '</small>' + esc(q.text || '') +
+    (q.answer && q.answer.text ? '<div class="lesson-a"><small>' + esc(q.answer.by || '코치님') + ' 답변 · ' + esc(lessonAt(q.answer.at)) + '</small>' + esc(q.answer.text) + '</div>' : '<div class="lesson-a"><small>답변 기다리는 중' + (q.cat === '차감' ? ' · 차감 문의는 대표님도 함께 확인해요' : '') + '</small></div>') + '</div>').join('');
+  const asking = lessonAsking.has(l.lessonId), cat = lessonCat[l.lessonId] || LESSON_QCATS[0] || '일반';
+  const ack = cf !== '확인 완료' ? '<button type="button" class="condition-action" data-lesson-ack="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장하는 중…' : l.noShow ? '차감 내역 확인했어요' : cf === '재확인 필요' ? '바뀐 내용 확인했어요' : '수업 내용 확인했어요') + '</button>' : '<span></span>';
+  const catName = c => c === '차감' ? '차감 횟수 문의' : c === '일반' ? '수업 내용 문의' : c;
   const actions = asking
-    ? '<div class="lesson-ask-box"><label class="condition-text-label" for="lessonText-' + id + '">코치님께 문의하기 <small>(500자까지)</small></label><textarea id="lessonText-' + id + '" data-lesson-text="' + id + '" maxlength="500" rows="3" placeholder="예: 차감 횟수가 맞는지 확인 부탁드려요.">' + esc(lessonDraft[l.lessonId] || '') + '</textarea>' +
-      '<div class="lesson-actions"><button type="button" class="condition-action" data-lesson-send="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '보내는 중…' : '문의 보내기') + '</button><button type="button" class="lesson-ask" data-lesson-cancel="' + id + '">취소</button></div></div>'
+    ? '<div class="lesson-ask-box"><span class="condition-text-label">무엇에 대한 문의인가요?</span><div class="lesson-cat" role="radiogroup" aria-label="문의 종류">' +
+      LESSON_QCATS.map(c => '<label><input type="radio" name="lessonCat-' + id + '" data-lesson-cat="' + id + '" value="' + esc(c) + '"' + (c === cat ? ' checked' : '') + '><span>' + esc(catName(c)) + '</span></label>').join('') + '</div>' +
+      (cat === '차감' ? '<p class="lesson-note">차감 문의는 담당 코치님과 대표님이 함께 확인해요.</p>' : '') +
+      '<label class="condition-text-label" for="lessonText-' + id + '" style="margin-top:8px">문의 내용 <small>(500자까지)</small></label><textarea id="lessonText-' + id + '" data-lesson-text="' + id + '" maxlength="500" rows="3" placeholder="' + (cat === '차감' ? '예: 이날은 서비스 수업으로 알고 있어요. 차감 확인 부탁드려요.' : '예: 이날 운동 시간이 45분이었어요.') + '">' + esc(lessonDraft[l.lessonId] || '') + '</textarea>' +
+      '<div class="lesson-actions"><button type="button" class="condition-action" data-lesson-send="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '보내는 중…' : '문의 보내기') + '</button><button type="button" class="lesson-ask" data-lesson-cancel="' + id + '">취소</button></div>' +
+      '<p class="lesson-note">문의해도 수업 확인 상태는 바뀌지 않아요.</p></div>'
     : '<div class="lesson-actions">' + ack + '<button type="button" class="lesson-ask" data-lesson-ask="' + id + '">문의하기</button></div>';
-  return '<section class="lesson-card" id="lesson-' + id + '" aria-label="' + esc(korDate(l.date)) + ' 수업 확인"><div class="lesson-card-head"><h3>수업 확인</h3><span class="lesson-state ' + cls + '">' + st + '</span></div>' +
-    '<dl>' + rows.map(r => '<div' + (r[2] ? ' class="wide"' : '') + '><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('') + '</dl>' + note + actions + '</section>';
+  return '<section class="lesson-card" id="lesson-' + id + '" aria-label="' + esc(korDate(l.date)) + ' 수업 확인"><div class="lesson-card-head"><h3>수업 확인</h3><span class="lesson-chips"><span class="lesson-state ' + cfCls + '">' + cf + '</span>' + (iq !== '없음' ? '<span class="lesson-state ' + iqCls + '">' + esc(iq) + '</span>' : '') + '</span></div>' +
+    '<dl>' + rows.map(r => '<div' + (r[2] ? ' class="wide"' : '') + '><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('') + '</dl>' + note + qHtml + actions + '</section>';
 }
 function goLesson(id) {
   const l = lessonsList().find(x => x.lessonId === id); if (!l) return;
@@ -2519,12 +2550,12 @@ function goLesson(id) {
 }
 async function lessonAct(id, op, text) {
   const l = lessonsList().find(x => x.lessonId === id); if (!l || lessonBusy) return;
+  const cat = lessonCat[id] || LESSON_QCATS[0] || '일반';
   lessonBusy = id; renderLessonsAll();
   try {
-    const r = await capi(op === 'tlask' ? { op, id, key: l.key, text } : { op, id, key: l.key });
-    l.state = r.state || (op === 'tlack' ? '확인 완료' : '문의 접수'); l.at = r.at || new Date().toISOString(); l.changed = false;
-    if (op === 'tlask') { l.text = text; lessonAsking.delete(id); delete lessonDraft[id]; }
-    toast(op === 'tlack' ? '수업 확인을 저장했어요' : '문의를 보냈어요. 코치님이 확인할 거예요');
+    const r = await capi(op === 'tlask' ? { op, id, key: l.key, text, cat } : { op, id, key: l.key });
+    if (op === 'tlask') { lessonAsking.delete(id); delete lessonDraft[id]; delete lessonCat[id]; }
+    toast(op === 'tlack' ? (r.already ? '이미 확인한 수업이에요' : '수업 확인을 저장했어요') : cat === '차감' ? '차감 문의를 보냈어요. 코치님과 대표님이 확인할 거예요' : '문의를 보냈어요. 코치님이 확인할 거예요');
   } catch (e) {
     lessonBusy = '';
     if (e.message === 'BAD_TOKEN') { endSession('로그인이 끝났어요. 다시 로그인해 주세요.'); return; }
@@ -2532,8 +2563,9 @@ async function lessonAct(id, op, text) {
     if (e.message === 'CHANGED' || e.message === 'NOT_FOUND') await loadLessons(); else renderLessonsAll();
     return;
   }
-  lessonBusy = ''; renderLessonsAll();
+  lessonBusy = ''; await loadLessons();   // 확인·문의 기록은 서버에 저장된 것을 그대로 보여 줘요
 }
+document.addEventListener('change', e => { const t = e.target.closest && e.target.closest('[data-lesson-cat]'); if (!t) return; lessonCat[t.dataset.lessonCat] = t.value; renderLessonsAll(); const f = document.querySelector('[data-lesson-cat="' + CSS.escape(t.dataset.lessonCat) + '"]:checked'); if (f) f.focus(); });
 document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-lesson-text]'); if (t) lessonDraft[t.dataset.lessonText] = t.value; });
 
 /* ───────── 코치님 답장 (컨디션 → 코치님 답장 탭) ───────── */
