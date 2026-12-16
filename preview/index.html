@@ -806,6 +806,32 @@ dialog button, .review button { color: #242323; }
 .history-days button[aria-pressed="true"] { background: #f5d467; color: #262016; }
 .history-calendar-note { margin-top: 7px; color: #6a6256; text-align: center; font-size: 11px; }
 .history-journal { margin-top: 9px; }
+/* 수업 확인 (강사가 발행한 수업일지를 회원이 확인) */
+.lesson-wait { margin-bottom: 10px; }
+.lesson-wait h2 { font-size: 15px; }
+.lesson-wait-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; margin-top: 7px; padding: 9px 12px; border: 1px solid #efe6d0; border-radius: 12px; background: #fffaf0; color: #241f14; font-size: 13px; text-align: left; }
+.lesson-wait-row b { font-weight: 700; }
+.lesson-wait-row small { display: block; color: #7a6d50; font-size: 11.5px; }
+.lesson-card { margin-top: 12px; padding: 12px; border: 1px solid #eee7d7; border-radius: 14px; background: #fcfaf4; }
+.lesson-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lesson-card-head h3 { margin: 0; font-size: 14px; }
+.lesson-state { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+.lesson-state.wait { background: #ffe9a8; color: #6b4d00; }
+.lesson-state.ok { background: #e3f1e4; color: #24602c; }
+.lesson-state.ask { background: #e8eefa; color: #2f4f8a; }
+.lesson-card dl { margin: 8px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lesson-card dl div { display: grid; gap: 2px; padding: 6px 7px; border-radius: 8px; background: #f3eee2; overflow-wrap: anywhere; }
+.lesson-card dl div.wide { grid-column: 1 / -1; }
+.lesson-card dt { color: #6a6050; font-size: 11px; }
+.lesson-card dd { margin: 0; color: #2f2b22; font-size: 12.5px; font-weight: 650; }
+.lesson-card .lesson-note { margin-top: 8px; font-size: 12px; line-height: 1.5; color: #554f43; }
+.lesson-card .lesson-note.warn { color: #8a4b00; font-weight: 650; }
+.lesson-actions { display: grid; grid-template-columns: 1fr auto; gap: 7px; margin-top: 10px; }
+.lesson-actions .condition-action { width: 100%; }
+.lesson-actions .lesson-ask { min-height: 48px; padding: 0 13px; border: 1px solid #e0d8c4; border-radius: 13px; background: #fff; color: #3a3426; font-size: 13.5px; font-weight: 680; }
+.lesson-actions button:disabled { opacity: .55; }
+.lesson-ask-box { margin-top: 10px; }
+.lesson-ask-box textarea { display: block; width: 100%; min-height: 64px; padding: 9px 10px; border: 1px solid #e5e1d8; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; resize: vertical; }
 .history-journal p { margin-top: 8px; font-size: 13px; line-height: 1.5; color: #554f43; overflow-wrap: anywhere; }
 .history-journal .history-exercise { color: #28251f; font-weight: 700; }
 .history-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
@@ -1634,6 +1660,11 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
       <section class="history-panel" id="historyPanel" aria-labelledby="historyTitle" hidden>
         <h1 id="historyTitle" tabindex="-1">운동기록</h1>
         <p class="history-intro">코치님이 남긴 내 운동기록을 모아볼 수 있어요.</p>
+        <section class="history-card lesson-wait" id="lessonWait" aria-labelledby="lessonWaitTitle" hidden>
+          <h2 id="lessonWaitTitle">확인할 수업</h2>
+          <p class="cardio-caption">코치님이 보낸 수업 내용이에요. 내용을 보고 확인 버튼을 눌러야 확인이 끝나요.</p>
+          <div id="lessonWaitList"></div>
+        </section>
         <p class="history-card empty-card" id="historyEmpty" hidden>아직 운동기록이 없어요. 코치님이 운동을 기록하면 여기에 보여요.</p>
         <div class="history-switch" id="historyTabs" role="tablist" aria-label="운동기록 보기">
           <button id="historyTrendTab" type="button" role="tab" data-history-tab="trend" aria-selected="true" aria-controls="historyTrend">추이</button>
@@ -1695,6 +1726,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
             <div class="history-badges" id="historyBadges"></div>
             <p id="historyPainMemo"></p>
             <p class="history-coach-note" id="historyCoachNote"><strong>코치님 한마디</strong><br><span id="historyCoachText"></span></p>
+            <div id="historyLessons"></div>
           </article>
         </section>
       </section>
@@ -2007,11 +2039,11 @@ const rqId = d => TOKEN.slice(-12) + '|' + d;
 const isRead = m => readQ[rqId(m.date)] === m.key;
 const unreadReplies = () => ((S && S.memos) || []).filter(m => m.reply && m.unread && !isRead(m));
 function renderAlert() {
-  const need = !!S && !condDone(), un = S ? unreadReplies() : [];
-  $('homeAlertBadge').hidden = !(need || un.length);
-  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개'].filter(Boolean).join(', '));
-  $('homeAlertEmpty').hidden = need || un.length > 0;
-  $('homeAlertList').innerHTML = un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
+  const need = !!S && !condDone(), un = S ? unreadReplies() : [], lw = waitingLessons();
+  $('homeAlertBadge').hidden = !(need || un.length || lw.length);
+  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건'].filter(Boolean).join(', '));
+  $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0;
+  $('homeAlertList').innerHTML = lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (l.changed ? '수업 내용이 바뀌었어요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (l.changed ? '바뀐 내용을 보고 다시 확인해 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
     (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '');
   const showReply = un.length > 0 && !$('homePanel').hidden && !$('fortune').open;
   $('replyBubble').hidden = !showReply;
@@ -2256,7 +2288,7 @@ function renderHistoryChart({ refreshTargets = true } = {}) {
   $('historyDataRows').innerHTML = entries.map(e => '<tr><th scope="row">' + shortDate(e.date) + '</th><td>' + (e.rpe ?? '–') + '</td><td>' + (e.pain ?? '–') + '</td></tr>').join('') || '<tr><td colspan="3">이 기간에 운동기록이 없어요.</td></tr>';
 }
 function renderHistoryJournal() {
-  const byDate = historyByDate(), first = asDate(historyMonth + '-01'), month = first.getUTCMonth(), year = first.getUTCFullYear();
+  const byDate = journalByDate(), first = asDate(historyMonth + '-01'), month = first.getUTCMonth(), year = first.getUTCFullYear();
   const pad = (first.getUTCDay() + 6) % 7, len = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   $('historyMonthLabel').textContent = year + '년 ' + (month + 1) + '월';
   let cnt = 0;
@@ -2277,6 +2309,8 @@ function renderHistoryJournal() {
   for (const label of [e.minutes == null ? '' : e.minutes + '분', e.rpe == null ? '' : '운동 강도 ' + e.rpe, e.pain == null ? '' : '통증 ' + e.pain].filter(Boolean)) { const b = document.createElement('span'); b.textContent = label; $('historyBadges').append(b); }
   $('historyPainMemo').textContent = e.painMemo ? '통증 메모 · ' + e.painMemo : ''; $('historyPainMemo').hidden = !e.painMemo;
   $('historyCoachText').textContent = e.coach || ''; $('historyCoachNote').hidden = !e.coach;
+  $('historyExercise').hidden = !!e.lessonOnly;
+  $('historyLessons').innerHTML = lessonsList().filter(l => l.date === e.date).map(lessonCard).join('');
 }
 function moveHistoryMonth(n) {
   const d = asDate(historyMonth + '-01'); d.setUTCMonth(d.getUTCMonth() + n); historyMonth = iso(d).slice(0, 7);
@@ -2286,8 +2320,9 @@ function moveHistoryMonth(n) {
 function renderHistory() {
   if (!S) return;
   const list = trainingList();
-  if (!historyMonth) { historyDate = list.length ? list[list.length - 1].date : ''; historyMonth = (historyDate || S.today).slice(0, 7); }
-  $('historyEmpty').hidden = !!list.length;
+  if (!historyMonth) { historyDate = list.length ? list[list.length - 1].date : ((lessonsList()[0] || {}).date || ''); historyMonth = (historyDate || S.today).slice(0, 7); }
+  $('historyEmpty').hidden = !!list.length || lessonsList().length > 0;
+  renderLessonWait();
   renderHistoryChart(); renderHistoryJournal();
 }
 function selectHistoryTab(tab, focus = false) {
@@ -2433,6 +2468,73 @@ function drawRv() {
   const f = el.querySelector('iframe'); if (f) f.srcdoc = rv.html;
 }
 window.addEventListener('popstate', () => { if (rv) closeRv(true); });
+
+/* ───────── 수업 확인 (자필서명 대체) ─────────
+   강사가 수업일지를 회원앱에 발행하면 '확인 대기'로 보여요. [수업 내용 확인했어요]를 눌러야 확인 완료예요 (열어 보기만 해서는 확인이 아니에요).
+   서버: {op:'tlessons'} 목록 · {op:'tlack', id, key} 확인 · {op:'tlask', id, key, text} 문의. 연 뒤 내용이 바뀌었으면 서버가 CHANGED 를 돌려줘서 다시 불러와요.
+   이 요청을 모르는 서버(BAD_OP)면 수업 확인 화면을 숨겨요. 서명 이미지는 받지 않아요. */
+let LESSONS = null, lessonBusy = '';
+const lessonAsking = new Set(), lessonDraft = {};
+const lessonsList = () => LESSONS || [];
+const waitingLessons = () => lessonsList().filter(l => l.state === '확인 대기');
+const lessonAt = v => { const t = v ? new Date(v) : null; if (!t || isNaN(t)) return ''; const k = new Date(t.getTime() + 9 * 3600e3); return (k.getUTCMonth() + 1) + '월 ' + k.getUTCDate() + '일 ' + String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0'); };   // 한국 시간
+function journalByDate() {
+  const m = historyByDate();
+  for (const l of lessonsList()) if (!m.has(l.date)) m.set(l.date, { date: l.date, exercise: '', sets: '', minutes: null, rpe: null, pain: null, painMemo: '', coach: '', lessonOnly: true });
+  return m;
+}
+async function loadLessons() {
+  try { const r = await capi({ op: 'tlessons' }); LESSONS = Array.isArray(r.lessons) ? r.lessons : []; }
+  catch (e) { if (e.message === 'BAD_OP') LESSONS = null; else return; }   // 인터넷 문제면 이전 목록을 그대로 둬요
+  renderLessonsAll();
+}
+function renderLessonsAll() { if (!S) return; renderAlert(); renderHistory(); }
+function renderLessonWait() {
+  const lw = waitingLessons();
+  $('lessonWait').hidden = !lw.length;
+  $('lessonWaitList').innerHTML = lw.map(l => '<button type="button" class="lesson-wait-row" data-lesson-go="' + esc(l.lessonId) + '"><span><b>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</b><small>' + (l.changed ? '수업 내용이 바뀌어 다시 확인이 필요해요' : '확인 대기') + (l.coach ? ' · 담당 ' + esc(l.coach) : '') + '</small></span><span aria-hidden="true">›</span></button>').join('');
+}
+function lessonCard(l) {
+  const id = esc(l.lessonId), st = l.state || '확인 대기', cls = st === '확인 완료' ? 'ok' : st === '문의 접수' ? 'ask' : 'wait', busy = lessonBusy === l.lessonId;
+  const debit = l.debit ? (l.noShow ? '당일 취소(노쇼)로 ' : '') + (l.debitFrom || '유료') + ' 1회 차감' : '차감 없음';
+  const rows = [['날짜', korDate(l.date)], ['담당 강사', l.coach || '–'], ['수업 유형', l.kind || '–'], ['시간', l.mins == null || l.noShow ? '–' : l.mins + '분'],
+    ['수업 내용', [l.ex, l.sets].filter(Boolean).join(' · ') || (l.noShow ? '수업 없음 (당일 취소·노쇼)' : '–'), 1], ['차감 내역', debit], ['수업 후 남은 횟수', l.leftAfter == null ? '–' : l.leftAfter + '회']];
+  const note = st === '확인 완료' ? '<p class="lesson-note">' + esc(lessonAt(l.at)) + ' 확인 완료</p>'
+    : st === '문의 접수' ? '<p class="lesson-note">' + esc(lessonAt(l.at)) + ' 문의를 보냈어요. 코치님이 확인하고 있어요.' + (l.text ? '<br>보낸 내용 · ' + esc(l.text) : '') + '</p>'
+    : '<p class="lesson-note' + (l.changed ? ' warn' : '') + '">' + (l.changed ? '확인한 뒤 수업 내용이 바뀌었어요. 바뀐 내용을 보고 다시 확인해 주세요.' : (l.noShow ? '차감 내역이 맞으면' : '내용이 맞으면') + ' 아래 버튼을 눌러 주세요. 버튼을 눌러야 확인이 끝나요.') + '</p>';
+  const asking = lessonAsking.has(l.lessonId);
+  const ack = st !== '확인 완료' ? '<button type="button" class="condition-action" data-lesson-ack="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '저장하는 중…' : l.noShow ? '차감 내역 확인했어요' : '수업 내용 확인했어요') + '</button>' : '<span></span>';
+  const actions = asking
+    ? '<div class="lesson-ask-box"><label class="condition-text-label" for="lessonText-' + id + '">코치님께 문의하기 <small>(500자까지)</small></label><textarea id="lessonText-' + id + '" data-lesson-text="' + id + '" maxlength="500" rows="3" placeholder="예: 차감 횟수가 맞는지 확인 부탁드려요.">' + esc(lessonDraft[l.lessonId] || '') + '</textarea>' +
+      '<div class="lesson-actions"><button type="button" class="condition-action" data-lesson-send="' + id + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '보내는 중…' : '문의 보내기') + '</button><button type="button" class="lesson-ask" data-lesson-cancel="' + id + '">취소</button></div></div>'
+    : '<div class="lesson-actions">' + ack + '<button type="button" class="lesson-ask" data-lesson-ask="' + id + '">문의하기</button></div>';
+  return '<section class="lesson-card" id="lesson-' + id + '" aria-label="' + esc(korDate(l.date)) + ' 수업 확인"><div class="lesson-card-head"><h3>수업 확인</h3><span class="lesson-state ' + cls + '">' + st + '</span></div>' +
+    '<dl>' + rows.map(r => '<div' + (r[2] ? ' class="wide"' : '') + '><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('') + '</dl>' + note + actions + '</section>';
+}
+function goLesson(id) {
+  const l = lessonsList().find(x => x.lessonId === id); if (!l) return;
+  closeHomePopovers(); showPage('history', true); selectHistoryTab('journal');
+  historyDate = l.date; historyMonth = l.date.slice(0, 7); renderHistoryJournal();
+  const c = document.getElementById('lesson-' + id); if (c) c.scrollIntoView({ block: 'center' });
+}
+async function lessonAct(id, op, text) {
+  const l = lessonsList().find(x => x.lessonId === id); if (!l || lessonBusy) return;
+  lessonBusy = id; renderLessonsAll();
+  try {
+    const r = await capi(op === 'tlask' ? { op, id, key: l.key, text } : { op, id, key: l.key });
+    l.state = r.state || (op === 'tlack' ? '확인 완료' : '문의 접수'); l.at = r.at || new Date().toISOString(); l.changed = false;
+    if (op === 'tlask') { l.text = text; lessonAsking.delete(id); delete lessonDraft[id]; }
+    toast(op === 'tlack' ? '수업 확인을 저장했어요' : '문의를 보냈어요. 코치님이 확인할 거예요');
+  } catch (e) {
+    lessonBusy = '';
+    if (e.message === 'BAD_TOKEN') { endSession('로그인이 끝났어요. 다시 로그인해 주세요.'); return; }
+    toast(e.message === 'CHANGED' ? '수업 내용이 바뀌었어요. 바뀐 내용을 다시 확인해 주세요' : e.message === 'NOT_FOUND' ? '이 수업은 더 확인할 수 없어요' : '저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요');
+    if (e.message === 'CHANGED' || e.message === 'NOT_FOUND') await loadLessons(); else renderLessonsAll();
+    return;
+  }
+  lessonBusy = ''; renderLessonsAll();
+}
+document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-lesson-text]'); if (t) lessonDraft[t.dataset.lessonText] = t.value; });
 
 /* ───────── 코치님 답장 (컨디션 → 코치님 답장 탭) ───────── */
 let replyTabOn = false;
@@ -2714,7 +2816,7 @@ async function load(first) {
     const mk = String((r.member && r.member.no) || ls.get(NKEY) || TOKEN.slice(-12)) + '|' + r.today, pf = ls.get(FKEY + 'p'), po = ls.get(FKEY + 'op');
     if (po === mk && !r.fortuneOpened) { r.fortuneOpened = r.fortuneSeen = true; capi({ op: 'mfortune', open: true }).then(() => ls.del(FKEY + 'op'), () => {}); }
     else if (pf === mk && !r.fortuneSeen) { r.fortuneSeen = true; capi({ op: 'mfortune' }).then(() => ls.del(FKEY + 'p'), () => {}); }
-    applyView(r, first); cacheSave(); loading = false; renderAll(); pushSync(); scheduleMidnight();
+    applyView(r, first); cacheSave(); loading = false; renderAll(); loadLessons(); pushSync(); scheduleMidnight();
     if (first) { speakAsBibi('안녕하세요, 비비예요!'); scheduleBibiMessage(); }
     maybeAutoFortune(); flushReads();
   } catch (e) {
@@ -2730,7 +2832,7 @@ function scheduleMidnight() {   // 한국 시간 자정이 지나면 그날 기�
   const now = Date.now(), next = Date.parse(addDays(kstToday(), 1) + 'T00:00:00+09:00');
   midnightT = setTimeout(() => { if (TOKEN) load(false); }, Math.max(1000, next - now + 1500));
 }
-function resetState() { clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
+function resetState() { LESSONS = null; lessonAsking.clear(); lessonBusy = ''; clearTimeout(fortuneAutoT); if ($('fortune').open) closeFortune(); openedReplies.clear(); selectConditionTab(false); setAssessmentTab('radar'); selectHistoryTab('trend'); showPage('home'); S = null; logs = new Set(); part = {}; err = ''; selected = ''; pending = 0; condDirty = false; condFormDate = ''; condEditing = false; historyMonth = ''; historyPointDate = ''; selectedCardioTest = -1; outAsk = false; rv = null; drawRv(); }
 function endSession(msg) { pushLeave(TOKEN); TOKEN = ''; ls.del(SKEY); ls.del(CKEY); ls.del(FKEY + 'p'); ls.del(FKEY + 'op'); resetState(); showLogin(msg || ''); }
 function showScreen(which) {
   $('loginScreen').hidden = which !== 'login'; $('app').hidden = which !== 'app'; $('bootScreen').hidden = which !== 'boot' && which !== 'error';
@@ -2782,6 +2884,11 @@ document.addEventListener('click', e => {
   if (d.rvclose) { closeRv(); return; }
   if (d.replies !== undefined) { goReply(''); return; }
   if (d.replyGo) { goReply(d.replyGo); return; }
+  if (d.lessonGo) { goLesson(d.lessonGo); return; }
+  if (d.lessonAck) { lessonAct(d.lessonAck, 'tlack'); return; }
+  if (d.lessonAsk) { lessonAsking.add(d.lessonAsk); renderLessonsAll(); const t = document.querySelector('[data-lesson-text="' + CSS.escape(d.lessonAsk) + '"]'); if (t) t.focus(); return; }
+  if (d.lessonCancel) { lessonAsking.delete(d.lessonCancel); renderLessonsAll(); return; }
+  if (d.lessonSend) { const text = String(lessonDraft[d.lessonSend] || '').trim(); if (!text) { toast('문의할 내용을 적어 주세요'); return; } lessonAct(d.lessonSend, 'tlask', text); return; }
   if (d.replyOpen) { const m = (S.memos || []).find(x => x.date === d.replyOpen); readReply(m); renderReplies(); const t = $('replyArea').querySelector('[data-thread="' + d.replyOpen + '"] .answer'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); } return; }
   if (d.bibiMode) { setBibiMode(d.bibiMode); const f = $('homeSettingsBody').querySelector('[data-bibi-mode="' + d.bibiMode + '"]'); if (f) f.focus({ preventScroll: true }); return; }
   if (d.out) { if (d.out === 'yes') doLogout(); else { outAsk = d.out === 'ask'; renderSettings(); } return; }
@@ -2801,6 +2908,7 @@ document.addEventListener('visibilitychange', () => {
 // 시작: 저장해 둔 오늘 화면이 있으면 바로 보여 주고, 최신 내용은 뒤에서 받아요
 (function boot() {
   if (PREVIEW) document.documentElement.classList.add('is-preview');
+  if (PREVIEW && window.BOG_PREVIEW_SERVER === 'team') addEventListener('DOMContentLoaded', () => { const pb = document.querySelector('.preview-badge'); if (pb) pb.textContent = '검수용 · TEAM 테스트 서버'; });
   if (!TOKEN) { showLogin(''); return; }
   const c = cacheLoad();
   if (c) { applyView(c, true); renderAll(); } else { loading = true; showScreen('boot'); }
