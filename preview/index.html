@@ -573,8 +573,20 @@ dialog button, .review button { color: #242323; }
 .condition-pain-options input:checked + span { background: #fff1b9; border-color: #e4c565; }
 .condition-pain-options input:focus-visible + span { outline: 2px solid #3d5ea6; outline-offset: 2px; }
 .condition-text-label { display: block; font-size: 13px; font-weight: 690; }
+.condition-life { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 10px; }
+.condition-life legend { margin: 0 0 2px; padding: 0; font-size: 13px; font-weight: 690; }
+.condition-life legend small { color: #6e685e; font-weight: 500; }
+.condition-life-help { margin: -4px 0 0; color: #67645c; font-size: 12px; line-height: 1.5; }
+.condition-sleep-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 690; }
+.condition-sleep-h span { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: #4c473d; }
+.condition-details .condition-sleep-h input[type="number"] { width: 88px; margin: 0; text-align: right; }
+.condition-diet-title { margin: 0 0 6px; font-size: 13px; font-weight: 690; }
+.condition-diet-options { grid-template-columns: 1fr 1fr 1fr; }
+.condition-diet-options span { padding: 4px 6px; text-align: center; font-size: 12px; line-height: 1.3; }
+.condition-by-coach { margin: 0 0 10px; padding: 9px 11px; border-radius: 10px; background: #f3f1ec; color: #5d584d; font-size: 12px; line-height: 1.5; }
+.condition-result-more { margin: 6px 0 0; color: #5d584d; font-size: 13px; }
 .condition-text-label small { color: #6e685e; font-weight: 500; }
-.condition-details input[type="text"], .condition-details textarea {
+.condition-details input[type="text"], .condition-details input[type="number"], .condition-details textarea {
   display: block;
   width: 100%;
   margin-top: 6px;
@@ -1575,6 +1587,25 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
           </div>
           </div>
           <div class="condition-details">
+            <p class="condition-by-coach" id="conditionByCoach" hidden>코치님이 오늘 기록을 대신 적어 두었어요. 맞게 고쳐서 보내 주세요.</p>
+            <fieldset class="condition-life" aria-describedby="conditionLifeHelp">
+              <legend>수면·식단 <small>(선택)</small></legend>
+              <p class="condition-life-help" id="conditionLifeHelp">적은 만큼만 코치님께 전해져요. 비워 둬도 보낼 수 있어요.</p>
+              <label class="condition-sleep-h" for="conditionSleepH">어젯밤 잠잔 시간
+                <span><input id="conditionSleepH" name="sleepH" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 7">시간</span>
+              </label>
+              <div>
+                <p class="condition-diet-title" id="conditionDietTitle">식단 관리</p>
+                <div class="condition-pain-options condition-diet-options" role="radiogroup" aria-labelledby="conditionDietTitle">
+                  <label><input type="radio" name="diet" value="o"><span>관리하고 있어요</span></label>
+                  <label><input type="radio" name="diet" value="p"><span>노력 중이에요</span></label>
+                  <label><input type="radio" name="diet" value="x"><span>관리 안 해요</span></label>
+                </div>
+              </div>
+              <label class="condition-text-label">식단 메모 <small>(선택)</small>
+                <textarea name="dietMemo" maxlength="300" rows="2" placeholder="오늘 먹은 것이나 식단 고민을 적어 주세요."></textarea>
+              </label>
+            </fieldset>
             <fieldset class="condition-pain" aria-describedby="conditionPainHelp">
               <legend>오늘 통증</legend>
               <p class="condition-pain-help" id="conditionPainHelp">운동 후 흔히 느끼는 근육통이 아닌 <strong>찌릿하거나 콕 쑤시는 등 평소와 다른 통증</strong>이 있었나요?</p>
@@ -1666,6 +1697,7 @@ html[data-bibi="off"] .mascot.nod, html[data-bibi="off"] .summary:not(.done) .ma
           <span class="condition-result-mascot" aria-hidden="true"></span>
           <h2 id="conditionResultTitle" tabindex="-1">컨디션 입력 완료!</h2>
           <p>오늘 컨디션을 코치님께 보냈어요. 바뀐 게 있으면 다시 보내도 돼요.</p>
+          <p class="condition-result-more" id="conditionResultMore" hidden></p>
           <button class="condition-action" id="conditionEdit" type="button">입력 다시 보기</button>
         </div>
         </div>
@@ -2056,7 +2088,7 @@ function renderAlert() {
   $('homeAlertBadge').hidden = !(need || un.length || lw.length);
   $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건'].filter(Boolean).join(', '));
   $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0;
-  $('homeAlertList').innerHTML = lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
+  $('homeAlertList').innerHTML = lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역을 확인해 주세요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역을 보고 확인 버튼을 눌러 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
     (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '');
   const showReply = un.length > 0 && !$('homePanel').hidden && !$('fortune').open;
   $('replyBubble').hidden = !showReply;
@@ -2183,7 +2215,20 @@ for (const input of conditionRanges) {
   input.addEventListener('pointerup', () => updateConditionScore(input));
   input.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); updateConditionScore(input); });
 }
-conditionForm.addEventListener('input', e => { if (e.target.name === 'note') condDirty = true; });
+conditionForm.addEventListener('input', e => { if (['note', 'sleepH', 'dietMemo'].includes(e.target.name)) condDirty = true; });
+// 식단 관리는 고른 것을 한 번 더 누르면 선택이 풀려요 (선택 입력이라서)
+conditionForm.addEventListener('click', e => {
+  const r = e.target.closest('input[name="diet"]'); if (!r) return;
+  if (r.dataset.was === '1') { r.checked = false; r.dataset.was = ''; }
+  else for (const x of conditionForm.querySelectorAll('input[name="diet"]')) x.dataset.was = x === r ? '1' : '';
+  condDirty = true;
+});
+const DIET_TXT = { o: '관리하고 있어요', p: '신경 쓰며 노력 중', x: '관리 안 하고 있어요' };
+function readSleepH() {
+  const t = String(conditionForm.elements.sleepH.value || '').trim(); if (!t) return { v: null };
+  const n = Number(t); if (!(n >= 0 && n <= 24) || Math.round(n * 2) !== n * 2) return { bad: true };
+  return { v: n };
+}
 conditionForm.addEventListener('change', e => {
   if (e.target.name !== 'pain') return;
   conditionPain = e.target.value; condDirty = true;
@@ -2196,6 +2241,11 @@ function fillConditionFromServer() {
   const d = (S && S.daily) || {}, p = S && S.pain, det = (S && S.painDetail) || {};
   for (const input of conditionRanges) setRange(input, d[input.name] != null ? d[input.name] : null);
   conditionForm.elements.note.value = d.memo || '';
+  const dm = (S && S.dailyMore) || {};
+  conditionForm.elements.sleepH.value = dm.sleepH == null ? '' : String(dm.sleepH);
+  for (const r of conditionForm.querySelectorAll('input[name="diet"]')) { r.checked = r.value === (dm.diet || ''); r.dataset.was = r.checked ? '1' : ''; }
+  conditionForm.elements.dietMemo.value = dm.dietMemo || '';
+  $('conditionByCoach').hidden = dm.by !== 'coach';
   painRegions.clear(); activePainRegion = ''; painView = 'front';
   conditionPain = p ? (p.none ? 'no' : 'yes') : '';
   if (p && !p.none) (p.items || []).forEach(it => {
@@ -2214,6 +2264,9 @@ function renderCondition() {
   if (condFormDate !== S.today || !condDirty) fillConditionFromServer();
   const sent = condDone(), showResult = sent && !condEditing;
   conditionForm.hidden = showResult; $('conditionResult').hidden = !showResult;
+  const dm = (S && S.dailyMore) || {}, mt = [dm.sleepH != null && dm.sleepH !== '' ? '잠 ' + dm.sleepH + '시간' : '', DIET_TXT[dm.diet] ? '식단 ' + DIET_TXT[dm.diet] : ''].filter(Boolean);
+  $('conditionResultMore').hidden = !showResult || (!mt.length && dm.by !== 'coach');
+  $('conditionResultMore').textContent = (dm.by === 'coach' ? '코치님이 대신 기록했어요. ' : '') + mt.join(' · ');
 }
 let condEditing = false;
 conditionForm.addEventListener('submit', async e => {
@@ -2229,10 +2282,16 @@ conditionForm.addEventListener('submit', async e => {
     req.items = Object.keys(by).map(r => ({ r, v: by[r], d: detail[r].join(',') }));
   }
   if (req.memo.length > 500) { toast('코치님께 전할 말은 500자까지 보낼 수 있어요'); return; }
+  const sh = readSleepH();
+  if (sh.bad) { toast('잠잔 시간은 0~24시간, 30분(0.5) 단위로 적어 주세요'); conditionForm.elements.sleepH.focus(); return; }
+  const dr = conditionForm.querySelector('input[name="diet"]:checked');
+  req.sleepH = sh.v; req.diet = dr ? dr.value : ''; req.dietMemo = String(conditionForm.elements.dietMemo.value || '').replace(/\r/g, '').trim();
+  if (req.dietMemo.length > 300) { toast('식단 메모는 300자까지 보낼 수 있어요'); return; }
   condSending = true; updateConditionReady();
   try {
     await capi(Object.assign({}, req));
     S.daily = { sleep: req.sleep, fatigue: req.fatigue, stress: req.stress, memo: req.memo };
+    S.dailyMore = { sleepH: req.sleepH, diet: req.diet, dietMemo: req.dietMemo, by: 'client' };
     S.pain = req.none ? { none: true, items: [] } : { none: false, items: req.items.map(x => ({ r: x.r, v: x.v })) };
     S.painDetail = {}; (req.items || []).forEach(x => { S.painDetail[x.r] = x.d; });
     cacheSave(); condSending = false; condDirty = false; condEditing = false;
@@ -2242,7 +2301,7 @@ conditionForm.addEventListener('submit', async e => {
   } catch (x) {
     condSending = false; updateConditionReady();
     if (x.message === 'BAD_TOKEN') { endSession('로그인이 끝났어요. 다시 로그인해 주세요.'); return; }
-    toast(x.message === 'TOO_LONG' ? '코치님께 전할 말은 500자까지 보낼 수 있어요' : x.message === 'DATE_RANGE' ? '날짜가 바뀌었어요. 화면을 새로 불러왔어요. 다시 보내 주세요' : '보내지 못했어요. 입력한 내용은 그대로 있어요. 다시 눌러 주세요');
+    toast(x.message === 'TOO_LONG' ? '코치님께 전할 말은 500자, 식단 메모는 300자까지 보낼 수 있어요' : x.message === 'DATE_RANGE' ? '날짜가 바뀌었어요. 화면을 새로 불러왔어요. 다시 보내 주세요' : '보내지 못했어요. 입력한 내용은 그대로 있어요. 다시 눌러 주세요');
     if (x.message === 'DATE_RANGE') load(false);
   }
 });
@@ -2507,7 +2566,7 @@ function renderLessonsAll() { if (!S) return; renderAlert(); renderHistory(); }
 function renderLessonWait() {
   const lw = waitingLessons();
   $('lessonWait').hidden = !lw.length;
-  $('lessonWaitList').innerHTML = lw.map(l => '<button type="button" class="lesson-wait-row" data-lesson-go="' + esc(l.lessonId) + '"><span><b>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</b><small>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌어 다시 확인이 필요해요' : '확인 대기') + (l.coach ? ' · 담당 ' + esc(l.coach) : '') + '</small></span><span aria-hidden="true">›</span></button>').join('');
+  $('lessonWaitList').innerHTML = lw.map(l => '<button type="button" class="lesson-wait-row" data-lesson-go="' + esc(l.lessonId) + '"><span><b>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</b><small>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌어 다시 확인이 필요해요' : l.noShow ? '차감 내역 확인 대기' : '확인 대기') + (l.coach ? ' · 담당 ' + esc(l.coach) : '') + '</small></span><span aria-hidden="true">›</span></button>').join('');
 }
 function lessonCard(l) {
   const id = esc(l.lessonId), cf = lessonConfirm(l), iq = l.inquiry || (l.state === '문의 접수' ? '문의 접수' : '없음'), busy = lessonBusy === l.lessonId;
