@@ -2177,11 +2177,11 @@ const rqId = d => TOKEN.slice(-12) + '|' + d;
 const isRead = m => readQ[rqId(m.date)] === m.key;
 const unreadReplies = () => ((S && S.memos) || []).filter(m => m.reply && m.unread && !isRead(m));
 function renderAlert() {
-  const need = !!S && !condDone(), un = S ? unreadReplies() : [], lw = waitingLessons();
-  $('homeAlertBadge').hidden = !(need || un.length || lw.length);
-  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건'].filter(Boolean).join(', '));
-  $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0;
-  $('homeAlertList').innerHTML = lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역을 확인해 주세요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역을 보고 확인 버튼을 눌러 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
+  const need = !!S && !condDone(), un = S ? unreadReplies() : [], lw = waitingLessons(), pn = passNotice();
+  $('homeAlertBadge').hidden = !(need || un.length || lw.length || pn);
+  $('homeNotificationsButton').setAttribute('aria-label', ['알림', need && '오늘 컨디션 미제출', un.length && '새 코치님 답장 ' + un.length + '개', lw.length && '확인할 수업 ' + lw.length + '건', pn && pn.title].filter(Boolean).join(', '));
+  $('homeAlertEmpty').hidden = need || un.length > 0 || lw.length > 0 || !!pn;
+  $('homeAlertList').innerHTML = (pn ? '<button type="button" class="alert-item" data-pass-open="' + esc(pn.id) + '"><b>' + esc(pn.title) + '</b><small>' + esc(pn.sub) + '</small><span>' + esc(pn.text) + '</span><i aria-hidden="true">›</i></button>' : '') + lw.slice(0, 5).map(l => '<button type="button" class="alert-item" data-lesson-go="' + esc(l.lessonId) + '"><b>' + (lessonConfirm(l) === '재확인 필요' ? '수업 내용이 바뀌었어요' : l.noShow ? '차감 내역을 확인해 주세요' : '수업 내용을 확인해 주세요') + '</b><small>' + korDate(l.date) + ' · ' + esc(l.kind || '수업') + '</small><span>' + (lessonConfirm(l) === '재확인 필요' ? '바뀐 내용을 보고 다시 확인해 주세요.' : l.noShow ? '당일 취소(노쇼) 차감 내역을 보고 확인 버튼을 눌러 주세요.' : '내용을 보고 확인 버튼을 눌러 주세요.') + '</span><i aria-hidden="true">›</i></button>').join('') + un.slice(0, 5).map(m => '<button type="button" class="alert-item" data-reply-go="' + esc(m.date) + '"><b>코치님 답장이 왔어요</b><small>' + korDate(m.date) + ' · 컨디션 피드백</small><span>코치님의 답장을 확인해 보세요.</span><i aria-hidden="true">›</i></button>').join('') +
     (need ? '<button type="button" class="alert-item" data-page="condition"><b>오늘 컨디션을 알려주세요</b><span>오늘 몸 상태는 어떠세요?</span><i aria-hidden="true">›</i></button>' : '');
   const showReply = un.length > 0 && !$('homePanel').hidden && !$('fortune').open;
   $('replyBubble').hidden = !showReply;
@@ -2659,6 +2659,7 @@ async function loadPasses() {
   try { const r = await capi({ op: 'tpasses' }); PASSES = Array.isArray(r.passes) ? r.passes : []; PASS_CUR = r.current == null ? null : String(r.current); }
   catch (e) { if (e.message === 'BAD_OP') { PASSES = null; PASS_CUR = null; } else return; }
   renderPassCard(); if ($('passDialog').open) renderPassBody();
+  if (S) renderAlert();
   if (S && LESSONS && LESSONS.length) renderHistory();   // 수업 카드의 '지금 남은 횟수'
 }
 const passEnded = st => ['만료', '소진', '중단', '환불'].includes(st);
@@ -2765,6 +2766,23 @@ async function loadLessons() {
   catch (e) { if (e.message === 'BAD_OP') LESSONS = null; else return; }   // 인터넷 문제면 이전 목록을 그대로 둬요
   renderLessonsAll();
 }
+/* 수강권 만료 안내 (회원앱): 지금 이용 중인 수강권이 잔여 3회 이하 · 만료 7일 전부터 · 만료 당일이면 알림에 한 줄.
+   이미 다음 수강권(이용 예정)이 있으면 재등록 안내라서 보여주지 않아요. 계산은 tpasses 값(남은 횟수·만료일)과 오늘 날짜로만 해요. */
+function passNotice() {
+  if (!S || !PASSES) return null;
+  const list = PASSES, cur = passCards()[0];
+  if (!cur || !passActive(String(cur.state || ''))) return null;
+  if (list.some(x => String(x.state || '') === '예정')) return null;
+  const rem = passRemain(cur), end = String(cur.end || ''), today = S.today;
+  const days = /^\d{4}-\d{2}-\d{2}$/.test(end) && /^\d{4}-\d{2}-\d{2}$/.test(today) ? Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5) : null;
+  const sub = (cur.name || '수강권') + ' · 남은 횟수 ' + rem + '회 · 만료일 ' + passKor(end);
+  const text = '다음 수강권은 코치님과 상담해 주세요.';
+  if (days === 0) return { id: cur.id, title: '오늘 수강권이 끝나요', sub, text };
+  if (days != null && days > 0 && days <= 7) return { id: cur.id, title: '수강권이 ' + days + '일 뒤에 끝나요', sub, text };
+  if (rem > 0 && rem <= 3) return { id: cur.id, title: '수강권이 ' + rem + '회 남았어요', sub, text };
+  return null;
+}
+$('homeAlertList').addEventListener('click', e => { const b = e.target.closest('[data-pass-open]'); if (!b) return; closeHomePopovers(); passSel = b.dataset.passOpen; renderPassBody(); $('passDialog').showModal(); loadPasses(); });
 function renderLessonsAll() { if (!S) return; renderAlert(); renderHistory(); maybeLessonPop(); }
 /* 수업일지 도착 팝업: 앱을 열었을 때 확인할 수업이 있으면 한 번 보여줘요 (차감·확인 방식은 그대로, 버튼은 수업 카드로 안내만 해요) */
 let lessonPopDone = false;
