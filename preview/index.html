@@ -2516,7 +2516,7 @@ function lessonCard(l) {
   const rows = [['날짜', korDate(l.date)], ['담당 강사', l.coach || '–'], ['수업 유형', l.kind || '–'], ['시간', l.mins == null || l.noShow ? '–' : l.mins + '분'],
     ['수업 내용', [l.ex, l.sets].filter(Boolean).join(' · ') || (l.noShow ? '수업 없음 (당일 취소·노쇼)' : '–'), 1], ['차감 내역', debit], ['수업 후 남은 횟수', l.leftAfter == null ? '–' : l.leftAfter + '회']];
   const chg = Array.isArray(l.changes) ? l.changes : [];
-  const fmtV = (f, v) => v == null || v === '' ? '없음' : f === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? korDate(String(v)) : f === 'debit' ? (Number(v) ? Number(v) + '회 차감' : '차감 없음') : String(v);
+  const fmtV = (f, v) => f === 'debitFrom' && (v == null || v === '') ? '미차감' : v == null || v === '' ? '없음' : f === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? korDate(String(v)) : f === 'debit' ? (/^0\s*회?$/.test(String(v).trim()) ? '차감 없음' : String(v).trim() + (/회$/.test(String(v).trim()) ? '' : '회') + ' 차감') : f === 'debitFrom' && !v ? '미차감' : String(v);
   let note;
   if (cf === '확인 완료') {
     const first = lessonAt(l.firstAt || l.confirmAt || l.at), last = lessonAt(l.confirmAt);
