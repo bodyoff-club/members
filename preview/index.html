@@ -839,6 +839,7 @@ dialog button, .review button { color: #242323; }
 .pass-bar { height: 7px; margin: 11px 0 9px; border-radius: 5px; background: #525154; overflow: hidden; }
 .pass-bar i { display: block; height: 100%; border-radius: 5px; background: #ffe075; }
 .pass-card-sub { margin: 0; color: #cfcdca; font-size: 12.5px; line-height: 1.45; }
+.pass-card-next { margin-top: 3px; color: #ffe076; font-weight: 650; }
 .pass-card-ended { margin-top: 12px; color: #fff; font-size: 17px; font-weight: 720; }
 .pass-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
 .pass-nav button { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #e3ddcd; border-radius: 50%; background: #fff; color: #28282b; font-size: 19px; font-weight: 700; line-height: 1; }
@@ -2654,10 +2655,10 @@ function journalByDate() {
    홈: 주간 달력 아래 요약 카드(현재 수강권 하나) · 상세보기: 결제일·기간·횟수·홀딩·이용내역.
    잔여 횟수 = 지금 실제 남은 횟수(left). 수업일지의 '수업 후 남은 횟수'(leftAfter)와 따로 보여줘요.
    결제금액·결제수단은 서버가 보내지 않아요. 서버에 없는 요청(BAD_OP)이면 카드를 숨겨요. */
-let PASSES = null, PASS_CUR = null, passSel = '';
+let PASSES = null, PASS_CUR = null, PASS_ALERT, passSel = '';
 async function loadPasses() {
-  try { const r = await capi({ op: 'tpasses' }); PASSES = Array.isArray(r.passes) ? r.passes : []; PASS_CUR = r.current == null ? null : String(r.current); }
-  catch (e) { if (e.message === 'BAD_OP') { PASSES = null; PASS_CUR = null; } else return; }
+  try { const r = await capi({ op: 'tpasses' }); PASSES = Array.isArray(r.passes) ? r.passes : []; PASS_CUR = r.current == null ? null : String(r.current); PASS_ALERT = 'alert' in r ? r.alert : undefined; }
+  catch (e) { if (e.message === 'BAD_OP') { PASSES = null; PASS_CUR = null; PASS_ALERT = undefined; } else return; }
   renderPassCard(); if ($('passDialog').open) renderPassBody();
   if (S) renderAlert();
   if (S && LESSONS && LESSONS.length) renderHistory();   // 수업 카드의 '지금 남은 횟수'
@@ -2687,14 +2688,15 @@ let passIdx = 0;
 function passCardHtml(p, i, n) {
   const st = String(p.state || ''), ended = passEnded(st), soon = st === '예정', all = passAll(p), rem = passRemain(p);
   const label = soon ? '이용 예정' : st === '홀딩 중' ? '홀딩 중' : ended ? st : '이용 중';
-  const period = soon && !p.start ? '기존 수강권을 다 쓰면 시작해요' : passKor(p.start) + ' – ' + passKor(p.end);
+  const period = !p.start ? '기존 수강권을 다 쓰면 시작해요' + (passN(p.days) ? ' · 이용기간 ' + p.days + '일' : '') : soon ? passKor(p.start) + ' 시작' + (p.end ? ' – ' + passKor(p.end) : '') : passKor(p.start) + ' – ' + passKor(p.end);
   const pct = all > 0 ? Math.max(0, Math.min(100, rem / all * 100)) : 0;
   return '<article class="pass-card' + (soon ? ' upcoming' : '') + '" role="group" aria-roledescription="수강권 카드" aria-label="' + (n > 1 ? (i + 1) + '/' + n + ' ' : '') + esc(p.name || '수강권') + ', ' + label + '">' +
     '<div class="pass-card-top"><h2>내 수강권<span class="pass-state ' + passStateCls(st) + '">' + esc(label) + '</span></h2><button type="button" class="pass-card-go" data-pass-open="' + esc(p.id) + '">상세 ›</button></div>' +
     (ended ? '<p class="pass-card-ended">종료된 수강권이에요</p>' :
       '<p class="pass-card-num"><b>' + rem + '회</b><span>/ ' + all + '회</span>' + (passN(p.leftService) ? '<em>서비스 ' + p.leftService + '회 포함</em>' : '') + '</p>' +
       '<div class="pass-bar" role="img" aria-label="남은 횟수 ' + rem + '회, 전체 ' + all + '회"><i style="width:' + pct.toFixed(1) + '%"></i></div>') +
-    '<p class="pass-card-sub">' + esc(p.name || '수강권') + ' · ' + esc(ended ? (p.endedAt ? passKor(p.endedAt) + ' 종료' : '만료일 ' + passKor(p.end)) : period) + '</p></article>';
+    '<p class="pass-card-sub">' + esc(p.name || '수강권') + ' · ' + esc(ended ? (p.endedAt ? passKor(p.endedAt) + ' 종료' : '만료일 ' + passKor(p.end)) : period) + '</p>' +
+    (n > 1 && p.next === true ? '<p class="pass-card-sub pass-card-next">다음 수업은 이 수강권에서 차감돼요</p>' : '') + '</article>';
 }
 function renderPassCard() {
   const w = $('passWrap'), cards = PASSES ? passCards() : [];
@@ -2743,7 +2745,7 @@ function renderPassBody() {
   const rows = [
     ['상태', esc(st || '–')],
     ['결제일', passKor(p.payDate)],
-    ['이용기간', passKor(p.start) + ' ~ ' + passKor(p.end)],
+    ['이용기간', !p.start ? '기존 수강권을 다 쓰면 자동 시작' + (passN(p.days) ? '<br><small>시작일부터 ' + p.days + '일</small>' : '') : passKor(p.start) + ' ~ ' + passKor(p.end)],
     ['총 등록 횟수', total == null ? '–' : total + '회'],
     ['서비스 횟수', svc == null ? '–' : svc + '회'],
     ['사용 횟수', (used == null ? '–' : '유료 ' + used + '회') + (usedS ? ' · 서비스 ' + usedS + '회' : '')],
@@ -2755,7 +2757,7 @@ function renderPassBody() {
   $('passBody').innerHTML = sw +
     '<div class="pass-big"><div><small>지금 남은 횟수</small><b>' + passLeftTxt(p) + '</b></div><div><small>만료일</small><b>' + passKor(p.end) + '</b></div></div>' +
     '<h3>' + esc(p.name || '수강권') + '</h3><table class="pass-rows"><tbody>' + rows.map(r => '<tr><th scope="row">' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>' +
-    '<h3>날짜별 이용내역 <small>(' + usage.length + '건)</small></h3>' +
+    '<h3>날짜별 차감내역 <small>(' + usage.length + '건)</small></h3>' +
     (usage.length ? '<table class="pass-use"><thead><tr><th scope="col">날짜</th><th scope="col">수업</th><th scope="col">차감</th><th scope="col">수업 후 잔여</th></tr></thead><tbody>' +
       usage.map(u => '<tr><td>' + korDate(String(u.date)) + '</td><td>' + passUseKind(u) + '</td><td>' + (u.debit ? esc(u.from || '유료') + ' 1회' : '<span class="k-no">차감 없음</span>') + '</td><td>' + (passN(u.leftAfter) == null ? '–' : u.leftAfter + '회') + '</td></tr>').join('') + '</tbody></table>' : '<p class="pass-empty">아직 이용내역이 없어요.</p>') +
     '<p class="pass-note">‘수업 후 잔여’는 그 수업을 마친 직후 남은 횟수(유료+서비스)예요. 지금 남은 횟수는 위 카드에서 확인해 주세요. 수강권 내용은 코치님이 바꾸면 바로 반영돼요.</p>';
@@ -2770,6 +2772,13 @@ async function loadLessons() {
    이미 다음 수강권(이용 예정)이 있으면 재등록 안내라서 보여주지 않아요. 계산은 tpasses 값(남은 횟수·만료일)과 오늘 날짜로만 해요. */
 function passNotice() {
   if (!S || !PASSES) return null;
+  if (PASS_ALERT !== undefined) {   // 서버(tpasses.alert)가 강사앱과 같은 기준으로 계산한 값을 그대로 써요
+    const a = PASS_ALERT; if (!a) return null;
+    const ap = PASSES.find(x => String(x.id) === String(a.passId)); if (!ap) return null;
+    const n = passN(a.left) != null ? passN(a.left) : passRemain(ap), d = passN(a.days);
+    const title = a.kind === 'today' ? '오늘 수강권이 끝나요' : a.kind === 'soon' ? '수강권이 ' + d + '일 뒤에 끝나요' : '수강권이 ' + n + '회 남았어요';
+    return { id: ap.id, title, sub: (ap.name || '수강권') + ' · 남은 횟수 ' + n + '회 · 만료일 ' + passKor(ap.end), text: '다음 수강권은 코치님과 상담해 주세요.' };
+  }
   const list = PASSES, cur = passCards()[0];
   if (!cur || !passActive(String(cur.state || ''))) return null;
   if (list.some(x => String(x.state || '') === '예정')) return null;
