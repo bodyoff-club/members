@@ -4,7 +4,7 @@
  *   ① op:'view' 응답에 memberExtra_() 결과를 더해요 (회원 유형 · 발행된 기능검사 · 심폐지구력 기록 · 통증 앞/뒤 부위 · 메모와 코치님 답장 · 행운쪽지 본 날)
  * 기능검사 발행(apub 탭)과 결과 리포트 발행(reports 탭)은 서로 따로예요. 회원에게는 각각 발행된 것만 보내요.
  *   ② MA_OPS_ 에 있는 요청 → memberOp_()
- *      cond     컨디션·메모·통증을 한 번에 저장
+ *      cond     컨디션(수면 시간·식단 포함)·메모·통증을 한 번에 저장
  *      mread    코치님 답장 한 건을 읽었다고 저장 (회원별·답장별)
  *      mfortune 오늘 행운쪽지 팝업을 자동으로 보여줬다고 저장 / open:true 면 쿠키를 열어 쪽지를 봤다고 저장 (회원별, 날짜별)
  * 읽음·행운쪽지 기록은 'memberstate' 탭에 회원 한 줄씩 저장해요 (코치 화면은 이 탭을 읽거나 쓰지 않아요).
@@ -16,7 +16,7 @@
 // 코치 앱의 영역 이름·순서와 같아요 (coach index.html 의 WLAX · ATAX)
 const MA_AX_GENERAL_ = ['하체 가동성', '발목 가동성', '한발 지지력', '좌우 균형', '반사적 코어', '몸통 안정성', '상체 근력', '어깨 가동성', '한 발 균형', '체간 지구력', '심폐지구력'];
 const MA_AX_ATHLETE_ = ['발목 가동성', '고관절 가동성', '어깨 가동성', '스쿼트·정렬', '착지 조절', '동적 균형', '코어 지구력', '코어 파워', '종아리 지구력', '점프력', '한 발 순발력', '측방 민첩성', '상체 순발력', '악력', '상체 안정성', '심폐지구력', '좌우 균형'];
-const MA_VERSION_ = 'memberapp-2026-12-16.1';   // PR 11(발행 분리) + PR 10(임시 기준 영역 제외·심폐 비교 문구 최신 계산)
+const MA_VERSION_ = 'memberapp-2026-12-16.2';   // PR 11(발행 분리) + PR 10(임시 기준 영역 제외·심폐 비교 문구 최신 계산)
 /** 직접 실행용: 이 프로젝트에 들어 있는 Calc.gs·MemberApp.gs 버전을 실행 로그에 보여줘요 (아무것도 바꾸지 않아요) */
 function serverFileVersions() {
   Logger.log('Calc.gs: ' + (typeof BOG_CALC_VERSION_ !== 'undefined' ? BOG_CALC_VERSION_ : '버전 표시 없음(2026-12-16 이전 파일)') + ' · MemberApp.gs: ' + MA_VERSION_);
@@ -42,6 +42,10 @@ function memberExtra_(c, today) {
     out.fortuneOpened = st.opened === today;         // 오늘 쿠키를 열어 쪽지를 봤어요
     out.memos = memosOf_(c._id, today, st.reads || {});
   } catch (e) { out.memos = []; out.fortuneSeen = false; out.fortuneOpened = false; }
+  try {   // 오늘 컨디션의 수면 시간·식단, 그리고 강사가 대신 입력했는지 (회원 화면 미리 채우기용)
+    const ck = rowById_('checkins', c._id + '_' + today);
+    if (ck) out.dailyMore = { sleepH: ck.sleepH == null || ck.sleepH === '' ? null : Number(ck.sleepH), diet: String(ck.diet || ''), dietMemo: String(ck.dietMemo || ''), by: String(ck.by || '') };
+  } catch (e) { /* 미리 채우기만 빠져요 */ }
   try {
     const p = rowById_('selfpain', c._id + '_' + today);
     (p && p.items || []).forEach(function (x) { if (x && x.d) out.painDetail[String(x.r)] = String(x.d); });
@@ -179,13 +183,26 @@ function resultNow_(c) {
    한 번의 잠금 안에서 함께 저장되므로, 저장이 끝나야만 "제출 완료"가 돼요. 같은 내용을 다시 보내도 결과는 같아요. */
 // d: 몸 그림에서 고른 부위(앞/뒤·좌우)와 부위별 강도. 예) 'knee-front-right:6,knee-back-right:4'
 const MA_PAIN_D_ = /^[a-z]+(?:-[a-z]+){0,2}(?::(?:10|[1-9]))?(?:,[a-z]+(?:-[a-z]+){0,2}(?::(?:10|[1-9]))?){0,3}$/;
+const MA_DIET_ = ['o', 'p', 'x'];   // o 관리하고 있어요 · p 신경 쓰며 노력 중 · x 관리 안 하고 있어요
+function condMore_(req) {
+  var h = req.sleepH;
+  if (h == null || h === '') h = null;
+  else { h = Number(h); if (!(h >= 0 && h <= 24) || Math.round(h * 2) !== h * 2) throw new Error('BAD_VALUE'); }
+  const diet = req.diet == null ? '' : String(req.diet);
+  if (diet && MA_DIET_.indexOf(diet) < 0) throw new Error('BAD_VALUE');
+  const memo = String(req.dietMemo == null ? '' : req.dietMemo).replace(/\r/g, '').trim();
+  if (memo.length > 300) throw new Error('TOO_LONG');
+  return { sleepH: h, diet: diet, dietMemo: memo };
+}
 function condSave_(c, req, today) {
   const date = String(req.date || '');
   if (!MA_ISO_.test(date)) throw new Error('BAD_DATE');
   if (date > today || date < addDays_(today, -CUSTOMER_BACKFILL)) throw new Error('DATE_RANGE');
   const id = c._id + '_' + date, ops = [], now = new Date().toISOString();
   const v = ['sleep', 'fatigue', 'stress'].map(function (k) { const x = Number(req[k]); if (req[k] == null || !(x >= 1 && x <= 10) || Math.floor(x) !== x) throw new Error('BAD_VALUE'); return x; });
-  ops.push({ op: 'put', col: 'checkins', id: id, data: { clientId: c._id, date: date, sleep: v[0], fatigue: v[1], stress: v[2], by: 'client', updatedAt: now } });
+  // 수면 시간·식단 (선택, 12-16.2): 수업일지가 아니라 컨디션에 함께 저장해요. 차감·급여와는 상관없어요
+  const more = condMore_(req);
+  ops.push({ op: 'put', col: 'checkins', id: id, data: { clientId: c._id, date: date, sleep: v[0], fatigue: v[1], stress: v[2], sleepH: more.sleepH, diet: more.diet, dietMemo: more.dietMemo, by: 'client', updatedAt: now } });
   const text = String(req.memo == null ? '' : req.memo).replace(/\r/g, '').trim();
   if (text.length > 500) throw new Error('TOO_LONG');
   const prev = rowById_('msgs', id), hasReply = !!(prev && prev.reply);
